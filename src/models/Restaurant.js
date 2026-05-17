@@ -31,8 +31,14 @@ const restaurantSchema = new mongoose.Schema({
 restaurantSchema.virtual('overallScore').get(function () {
   const r = this.ratings;
   if (!r || !r.taste) return null;
-  const scores = [r.taste, r.value, r.vibe, r.service].filter(Boolean);
-  return scores.length ? +(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : null;
+  const { taste, vibe, service, value } = r;
+  if (!taste) return null;
+  let score = taste * 0.35;
+  let weight = 0.35;
+  if (vibe)    { score += vibe    * 0.30;  weight += 0.30; }
+  if (service) { score += service * 0.175; weight += 0.175; }
+  if (value)   { score += value   * 0.175; weight += 0.175; }
+  return +(score / weight).toFixed(1);
 });
 
 restaurantSchema.set('toJSON', { virtuals: true });
