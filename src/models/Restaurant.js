@@ -13,10 +13,13 @@ const restaurantSchema = new mongoose.Schema({
   location: {
     city: String,
     state: String,
+    lat: Number,
+    lng: Number,
     country: String,
     address: String
   },
   dateVisited: Date,
+  timesVisited: { type: Number, default: 1 },
   ratings: ratingSchema,
   notes: String,
   photos: [{ url: String, publicId: String }],

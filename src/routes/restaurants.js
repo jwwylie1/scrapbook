@@ -22,12 +22,13 @@ router.get('/count', async (req, res) => {
 
 router.post('/', upload.array('photos', 10), async (req, res) => {
   try {
-    const { name, cuisine, city, state, country, address, dateVisited, taste, value, vibe, service, notes, addedBy } = req.body;
+    const { name, cuisine, city, state, country, address, lat, lng, dateVisited, timesVisited, taste, value, vibe, service, notes, addedBy } = req.body;
     const photos = await uploadFiles(req.files);
     const restaurant = await Restaurant.create({
       name, cuisine, notes, addedBy,
       dateVisited: dateVisited || undefined,
-      location: { city, state, country, address },
+      timesVisited: timesVisited ? +timesVisited : 1,
+      location: { city, state, country, address, lat: lat ? +lat : undefined, lng: lng ? +lng : undefined },
       photos,
       ratings: {
         taste: taste ? +taste : undefined,
@@ -53,6 +54,7 @@ router.put('/:id', upload.array('photos', 10), async (req, res) => {
     if (req.body.country !== undefined) r.location.country = req.body.country;
     if (req.body.address !== undefined) r.location.address = req.body.address;
     if (req.body.dateVisited) r.dateVisited = req.body.dateVisited;
+    if (req.body.timesVisited !== undefined) r.timesVisited = +req.body.timesVisited;
     ['taste', 'value', 'vibe', 'service'].forEach(k => {
       if (req.body[k] !== undefined) r.ratings[k] = +req.body[k];
     });
