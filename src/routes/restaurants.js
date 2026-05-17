@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const Restaurant = require('../models/Restaurant');
-const { upload, cloudinary } = require('../middleware/upload');
+const { upload, uploadFiles, cloudinary } = require('../middleware/upload');
 
 router.get('/', async (req, res) => {
   try {
@@ -23,7 +23,7 @@ router.get('/count', async (req, res) => {
 router.post('/', upload.array('photos', 10), async (req, res) => {
   try {
     const { name, cuisine, city, state, country, address, dateVisited, taste, value, vibe, service, notes, addedBy } = req.body;
-    const photos = (req.files || []).map(f => ({ url: f.path, publicId: f.filename }));
+    const photos = await uploadFiles(req.files);
     const restaurant = await Restaurant.create({
       name, cuisine, notes, addedBy,
       dateVisited: dateVisited || undefined,
@@ -57,7 +57,7 @@ router.put('/:id', upload.array('photos', 10), async (req, res) => {
       if (req.body[k] !== undefined) r.ratings[k] = +req.body[k];
     });
     if (req.files?.length) {
-      r.photos.push(...req.files.map(f => ({ url: f.path, publicId: f.filename })));
+      r.photos.push(...(await uploadFiles(req.files)));
     }
     await r.save();
     res.json(r);

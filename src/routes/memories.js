@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const Memory = require('../models/Memory');
-const { upload, cloudinary } = require('../middleware/upload');
+const { upload, uploadFiles, cloudinary } = require('../middleware/upload');
 
 router.get('/', async (req, res) => {
   try {
@@ -42,7 +42,7 @@ router.get('/stats', async (req, res) => {
 router.post('/', upload.array('photos', 20), async (req, res) => {
   try {
     const { title, date, city, state, country, lat, lng, createdBy } = req.body;
-    const photos = (req.files || []).map(f => ({ url: f.path, publicId: f.filename }));
+    const photos = await uploadFiles(req.files);
     const memory = await Memory.create({
       title, date, createdBy,
       photos,
@@ -67,7 +67,7 @@ router.put('/:id', upload.array('photos', 20), async (req, res) => {
     if (lat) memory.location.lat = +lat;
     if (lng) memory.location.lng = +lng;
     if (req.files?.length) {
-      const newPhotos = req.files.map(f => ({ url: f.path, publicId: f.filename }));
+      const newPhotos = await uploadFiles(req.files);
       memory.photos.push(...newPhotos);
     }
     await memory.save();
