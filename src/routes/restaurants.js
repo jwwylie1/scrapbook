@@ -68,6 +68,20 @@ router.put('/:id', upload.array('photos', 10), async (req, res) => {
   }
 });
 
+router.delete('/:id/photos/:publicId', async (req, res) => {
+  try {
+    const r = await Restaurant.findById(req.params.id);
+    if (!r) return res.status(404).json({ error: 'Not found' });
+    const pid = decodeURIComponent(req.params.publicId);
+    await cloudinary.uploader.destroy(pid).catch(() => {});
+    r.photos = r.photos.filter(p => p.publicId !== pid);
+    await r.save();
+    res.json(r);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.delete('/:id', async (req, res) => {
   try {
     const r = await Restaurant.findById(req.params.id);
