@@ -4,7 +4,15 @@ const { upload, uploadFiles, cloudinary } = require('../middleware/upload');
 
 router.get('/', async (req, res) => {
   try {
-    const restaurants = await Restaurant.find().sort({ createdAt: -1 });
+    const filter = {};
+    if (req.query.visitedBy === 'Both') {
+      filter.$or = [{ visitedBy: 'Both' }, { visitedBy: { $exists: false } }, { visitedBy: null }];
+    } else if (req.query.visitedBy === 'Jonathan') {
+      filter.$or = [{ visitedBy: 'Jonathan' }, { visitedBy: 'Both' }, { visitedBy: { $exists: false } }, { visitedBy: null }];
+    } else if (req.query.visitedBy === 'Panayiota') {
+      filter.$or = [{ visitedBy: 'Panayiota' }, { visitedBy: 'Both' }, { visitedBy: { $exists: false } }, { visitedBy: null }];
+    }
+    const restaurants = await Restaurant.find(filter).sort({ createdAt: -1 });
     res.json(restaurants);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -22,10 +30,10 @@ router.get('/count', async (req, res) => {
 
 router.post('/', upload.array('photos', 10), async (req, res) => {
   try {
-    const { name, cuisine, city, state, country, address, lat, lng, dateVisited, timesVisited, taste, value, vibe, service, notes, addedBy } = req.body;
+    const { name, cuisine, city, state, country, address, lat, lng, dateVisited, timesVisited, taste, value, vibe, service, notes, addedBy, visitedBy } = req.body;
     const photos = await uploadFiles(req.files);
     const restaurant = await Restaurant.create({
-      name, cuisine, notes, addedBy,
+      name, cuisine, notes, addedBy, visitedBy: visitedBy || 'Both',
       dateVisited: dateVisited || undefined,
       timesVisited: timesVisited ? +timesVisited : 1,
       location: { city, state, country, address, lat: lat ? +lat : undefined, lng: lng ? +lng : undefined },
@@ -47,7 +55,7 @@ router.put('/:id', upload.array('photos', 10), async (req, res) => {
   try {
     const r = await Restaurant.findById(req.params.id);
     if (!r) return res.status(404).json({ error: 'Not found' });
-    const fields = ['name', 'cuisine', 'notes'];
+    const fields = ['name', 'cuisine', 'notes', 'visitedBy'];
     fields.forEach(f => { if (req.body[f] !== undefined) r[f] = req.body[f]; });
     if (req.body.city !== undefined) r.location.city = req.body.city;
     if (req.body.state !== undefined) r.location.state = req.body.state;

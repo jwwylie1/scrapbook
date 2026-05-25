@@ -23,6 +23,7 @@ const restaurantSchema = new mongoose.Schema({
   ratings: ratingSchema,
   notes: String,
   photos: [{ url: String, publicId: String }],
+  visitedBy: { type: String, enum: ['Both', 'Jonathan', 'Panayiota'], default: 'Both' },
   addedBy: { type: String, enum: ['Jonathan', 'Panayiota'], required: true },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
