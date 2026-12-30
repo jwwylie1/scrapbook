@@ -1,0 +1,49 @@
+import { useRef } from 'react';
+
+export default function Drawer({ onClose, title, children }) {
+  const drawerRef = useRef();
+  const startY = useRef(0);
+  const dragY = useRef(0);
+
+  function onTouchStart(e) {
+    startY.current = e.touches[0].clientY;
+    dragY.current = 0;
+    drawerRef.current.style.transition = 'none';
+  }
+
+  function onTouchMove(e) {
+    const delta = e.touches[0].clientY - startY.current;
+    if (delta > 0) {
+      dragY.current = delta;
+      drawerRef.current.style.transform = `translateY(${delta}px)`;
+    }
+  }
+
+  function onTouchEnd() {
+    drawerRef.current.style.transition = 'transform 0.25s ease';
+    if (dragY.current > 100) {
+      drawerRef.current.style.transform = 'translateY(100%)';
+      setTimeout(onClose, 220);
+    } else {
+      drawerRef.current.style.transform = 'translateY(0)';
+    }
+    dragY.current = 0;
+  }
+
+  return (
+    <div className="overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="drawer" ref={drawerRef}>
+        <div
+          className="drawer-handle"
+          onClick={onClose}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          style={{ cursor: 'pointer', padding: '8px 0', margin: '-8px auto 8px', width: 60 }}
+        />
+        {title && <div className="drawer-title">{title}</div>}
+        {children}
+      </div>
+    </div>
+  );
+}
