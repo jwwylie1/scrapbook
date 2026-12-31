@@ -309,7 +309,7 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
     setError('');
     try {
       if (newPhotos.length) setProgress('Uploading 0%…');
-      const uploaded = await uploadAll(newPhotos, setProgress);
+      const uploaded = await uploadAll(newPhotos, user, setProgress);
       setProgress(null);
       const data = {
         name, cuisine, city, state, country,

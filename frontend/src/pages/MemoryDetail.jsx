@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import LocationsInput from '../components/LocationsInput';
 import { fromRows, fullLabel, toRows } from '../locations';
 import { CoverButton, PickedPreview, MediaTile, MediaViewer } from '../components/Media';
-import { MAX_MEMORY_MEDIA, pickFiles, saveError, uploadAll } from '../media';
+import { MAX_MEMORY_MEDIA, addedByLabels, pickFiles, saveError, uploadAll } from '../media';
 
 function formatDate(d) {
   return formatDay(d, { month: 'long', day: 'numeric', year: 'numeric' });
@@ -77,7 +77,7 @@ export default function MemoryDetail() {
     setError('');
     try {
       if (newPhotos.length) setProgress('Uploading 0%…');
-      const uploaded = await uploadAll(newPhotos, setProgress);
+      const uploaded = await uploadAll(newPhotos, user, setProgress);
       setProgress(null);
       const r = await updateMemory(id, {
         title: editTitle, date: editDate, locations: fromRows(editLocations),
@@ -106,7 +106,7 @@ export default function MemoryDetail() {
     setSaving(true);
     setProgress('Uploading 0%…');
     try {
-      const uploaded = await uploadAll(items, setProgress);
+      const uploaded = await uploadAll(items, user, setProgress);
       setProgress(null);
       setMemory((await updateMemory(id, { photos: uploaded })).data);
       items.forEach(p => URL.revokeObjectURL(p.preview));
@@ -252,7 +252,9 @@ export default function MemoryDetail() {
           <div className="memory-meta" style={{ marginTop: 6, fontSize: 14, gap: 10 }}>
             <span>📅 {formatDate(memory.date)}</span>
             {memory.locations.map((l, i) => <span key={i}>📍 {fullLabel(l)}</span>)}
-            <span style={{ marginLeft: 'auto' }}>by {memory.createdBy}</span>
+            <span style={{ marginLeft: 'auto', textAlign: 'right' }}>
+              {addedByLabels(memory.photos).map(label => <div key={label}>{label}</div>)}
+            </span>
           </div>
         </div>
       )}

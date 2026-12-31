@@ -59,7 +59,7 @@ async function uploadOne(item, onBytes, onShrink) {
 
 // Finished uploads are remembered on each item, so saving again after a failure only sends the rest
 // Calls onProgress with text to show, such as "Uploading 40%…"
-export async function uploadAll(items, onProgress) {
+export async function uploadAll(items, user, onProgress) {
   let shrinking = null; // shown instead of the upload percentage, being the slower part
   const sent = items.map(i => (i.uploaded ? i.file.size : 0));
   const report = (idx, bytes) => {
@@ -84,7 +84,7 @@ export async function uploadAll(items, onProgress) {
   }
   await Promise.all(Array.from({ length: PARALLEL_UPLOADS }, worker));
   if (failed) throw failed;
-  return items.map(i => i.uploaded);
+  return items.map(i => ({ ...i.uploaded, addedBy: user }));
 }
 
 export function saveError(e) {
@@ -98,6 +98,17 @@ export function saveError(e) {
 
 const transform = (url, t) => url.replace('/upload/', `/upload/${t}/`);
 const SIZES = { medium: 'c_limit,h_1000,w_1000', large: 'c_limit,h_2048,w_2048' };
+
+// How much each person added, such as ["3 photos by Jonathan"]. People who added none are left out.
+export function addedByLabels(list) {
+  return ['Jonathan', 'Panayiota'].flatMap(name => {
+    const added = list.filter(m => m.addedBy === name);
+    if (!added.length) return [];
+    const videos = added.filter(isVideo).length;
+    const noun = !videos ? 'photo' : videos === added.length ? 'video' : 'photos & video';
+    return `${added.length} ${noun}${added.length === 1 ? '' : 's'} by ${name}`;
+  });
+}
 
 // Still image for display. Null when Cloudinary can't make one (large videos).
 export function imageUrl(m, size = 'medium') {

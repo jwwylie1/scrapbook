@@ -1,3 +1,4 @@
 node_modules/
 .env
 locations-backup-*.json
+owners-backup-*.json

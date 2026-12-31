@@ -97,7 +97,7 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 
 ## API
 
-All paths are under `/api`. Everything under `/memories` and `/restaurants` requires `Authorization: Bearer <token>`. Bodies are JSON. In create and update, `photos` is a list of finished Cloudinary uploads: `{ publicId, version, format, resourceType, width, height, bytes }`.
+All paths are under `/api`. Everything under `/memories` and `/restaurants` requires `Authorization: Bearer <token>`. Bodies are JSON. In create and update, `photos` is a list of finished Cloudinary uploads: `{ publicId, version, format, resourceType, width, height, bytes, addedBy }`.
 
 | Method and path | Notes |
 |---|---|

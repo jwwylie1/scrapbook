@@ -17,7 +17,8 @@ const mediaFields = {
   format: String,
   width: Number,
   height: Number,
-  bytes: Number
+  bytes: Number,
+  addedBy: { type: String, enum: ['Jonathan', 'Panayiota'] }
 };
 
 // Approves one direct browser-to-Cloudinary upload (valid for an hour).
@@ -51,7 +52,8 @@ function parseMedia(input, existingCount, max) {
       format: m.format,
       width: m.width,
       height: m.height,
-      bytes: m.bytes
+      bytes: m.bytes,
+      addedBy: ['Jonathan', 'Panayiota'].includes(m.addedBy) ? m.addedBy : undefined
     };
   });
 }

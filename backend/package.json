@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "migrate:locations": "node scripts/migrate-locations.js"
+    "migrate:locations": "node scripts/migrate-locations.js",
+    "migrate:owners": "node scripts/assign-photo-owners.js"
   },
   "dependencies": {
     "cloudinary": "^2.5.1",

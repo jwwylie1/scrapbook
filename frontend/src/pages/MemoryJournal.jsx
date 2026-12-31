@@ -187,7 +187,7 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
     setError('');
     try {
       if (photos.length) setProgress('Uploading 0%…');
-      const uploaded = await uploadAll(photos, setProgress);
+      const uploaded = await uploadAll(photos, user, setProgress);
       setProgress(null);
       await createMemory({
         title, date, locations: fromRows(rows),
