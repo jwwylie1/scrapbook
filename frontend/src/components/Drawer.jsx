@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 
-export default function Drawer({ onClose, title, children }) {
+export default function Drawer({ onClose: close, locked = false, title, children }) {
+  // Locked while saving, so an upload can't be dismissed by accident
+  const onClose = () => { if (!locked) close(); };
   const drawerRef = useRef();
   const startY = useRef(0);
   const dragY = useRef(0);
@@ -21,7 +23,7 @@ export default function Drawer({ onClose, title, children }) {
 
   function onTouchEnd() {
     drawerRef.current.style.transition = 'transform 0.25s ease';
-    if (dragY.current > 100) {
+    if (dragY.current > 100 && !locked) {
       drawerRef.current.style.transform = 'translateY(100%)';
       setTimeout(onClose, 220);
     } else {

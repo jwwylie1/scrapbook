@@ -1,19 +1,19 @@
 # Jonayota: architecture and limits
 
 Technical reference for how the site is built, what it stores, and where it breaks.
-Written 2026-12-30 against commit `4c9d6d7`, plus the password login added afterwards. Provider limits were looked up that day and can change.
+Written 2026-12-30 against commit `4c9d6d7`, plus the password login and direct photo/video uploads added afterwards. Provider limits were looked up that day and can change.
 
 ## Quick answers
 
 | Question | Answer |
 |---|---|
-| Photos per memory | **20**. The UI enforces the total; the API only enforces 20 *per request* |
-| Photos per restaurant | **10**, enforced the same way |
-| Max size per photo | **20 MB** in our code, but Cloudinary's Free plan rejects images over **10 MB** |
-| Where photos live | Cloudinary, folder `jonayota`, shrunk to fit 1920×1920. Originals are not kept |
+| Photos and videos per memory | **200** in total, enforced by the UI and the API |
+| Photos and videos per restaurant | **10** in total, enforced the same way |
+| Max file size | **10 MB** per photo, **100 MB** per video (Cloudinary Free plan limits) |
+| Where photos and videos live | Cloudinary, folder `jonayota`, as the **untouched original**. Photos added before this change were shrunk to 1920×1920 and stay that way |
 | Where everything else lives | MongoDB, in two collections: `memories` and `restaurants` |
 | Number of memories/restaurants | No limit in code; bounded by database and Cloudinary storage |
-| Video | Not supported (uploads are sent as `resource_type: 'image'`) |
+| Video | Supported |
 | Login | Pick a name, then enter one shared password. The API enforces it |
 
 ## Overview
@@ -23,8 +23,9 @@ Browser ── static files ──> GitHub Pages   https://www.jwylie.dev/scrapb
    │
    ├── /api/* ────────────> Express on Render   https://jonayota-backend.onrender.com/api
    │                           ├──> MongoDB      documents, photo URLs
-   │                           └──> Cloudinary   photo uploads and deletes
-   ├── images ────────────> Cloudinary CDN
+   │                           └──> Cloudinary   deletes only
+   ├── uploads ───────────> Cloudinary   direct, after the API signs each one
+   ├── photos, videos ────> Cloudinary CDN
    ├── place search ──────> Mapbox Geocoding v5
    └── map tiles ─────────> OpenStreetMap (Leaflet CSS and icons from unpkg)
 ```
@@ -32,7 +33,7 @@ Browser ── static files ──> GitHub Pages   https://www.jwylie.dev/scrapb
 | Part | Stack |
 |---|---|
 | Frontend | React 18, Create React App (`react-scripts` 5), React Router 6, axios, Leaflet. Plain CSS in `frontend/src/styles/index.css` |
-| Backend | Node, Express 4, Mongoose 8, Multer 1.4, Cloudinary SDK 2 |
+| Backend | Node, Express 4, Mongoose 8, Cloudinary SDK 2 |
 
 There are no automated tests, and the backend has no lockfile, so each Render build can pick up newer dependency versions.
 
@@ -58,7 +59,7 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 |---|---|---|
 | `title` | String | Required |
 | `date` | Date | Required |
-| `photos` | `[{ url, publicId }]` | No maximum in the schema |
+| `photos` | `[{ url, publicId, resourceType, format, width, height, bytes }]` | Photos or videos (`resourceType` is `image` or `video`). Older entries have only `url` and `publicId`. Limits are enforced in the routes |
 | `location` | `{ city, state, country, lat, lng }` | All optional |
 | `comments` | `[{ author, text, createdAt }]` | `author` (Jonathan or Panayiota) and `text` required |
 | `createdBy` | String | Required: `Jonathan` or `Panayiota` |
@@ -75,7 +76,7 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 | `timesVisited` | Number | Default 1 |
 | `ratings` | `{ taste, value, vibe, service }` | Each optional, 1–10. The UI uses 0.5 steps |
 | `notes` | String | Optional |
-| `photos` | `[{ url, publicId }]` | No maximum in the schema |
+| `photos` | `[{ url, publicId, resourceType, format, width, height, bytes }]` | Photos or videos (`resourceType` is `image` or `video`). Older entries have only `url` and `publicId`. Limits are enforced in the routes |
 | `visitedBy` | String | `Both` (default), `Jonathan` or `Panayiota` |
 | `addedBy` | String | Required: `Jonathan` or `Panayiota` |
 | `createdAt`, `updatedAt` | Date | Automatic |
@@ -85,12 +86,13 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 
 ## API
 
-All paths are under `/api`. Everything under `/memories` and `/restaurants` requires `Authorization: Bearer <token>`. Create and update take `multipart/form-data`, with files in the `photos` field.
+All paths are under `/api`. Everything under `/memories` and `/restaurants` requires `Authorization: Bearer <token>`. Bodies are JSON. In create and update, `photos` is a list of finished Cloudinary uploads: `{ publicId, version, format, resourceType, width, height, bytes }`.
 
 | Method and path | Notes |
 |---|---|
 | `GET /health` | Returns `{ ok: true }`. Public |
 | `POST /login` | JSON `{ password }`; returns `{ token }`. Public. 20 wrong attempts per 15 minutes across all visitors |
+| `POST /uploads/sign` | Requires login. Returns the URL and signed fields for one upload, valid for an hour |
 | `GET /memories` | Optional exact-match `country`, `state`, `city`. Sorted by newest `date` |
 | `GET /memories/stats` | Counts and lists of distinct places |
 | `POST /memories` | Create |
@@ -107,14 +109,27 @@ All paths are under `/api`. Everything under `/memories` and `/restaurants` requ
 
 There is no `GET /memories/:id`; the detail page downloads every memory and picks one. Lists aren't paginated.
 
-## Photo upload path
+## Photos and videos
 
-1. The browser sends original files to the API without resizing.
-2. Multer holds **every file in the request in RAM** (`backend/src/middleware/upload.js`).
-3. All files upload to Cloudinary in parallel, where they are limited to 1920×1920 with automatic quality before being stored.
-4. MongoDB stores only `{ url, publicId }`.
+The code is in `backend/src/media.js`, `frontend/src/media.js` and `frontend/src/components/Media.jsx`.
 
-The first photo is always the cover. Photos can't be reordered or captioned.
+1. The browser checks file sizes and lists any file that is too large.
+2. On save, it uploads three files at a time straight to Cloudinary. The API signs each upload, but the file never passes through Render.
+3. It then saves the memory with the upload details. The API builds the stored URL itself.
+4. If an upload fails, saving again sends only the files that didn't finish.
+
+Cloudinary stores each file unchanged. Smaller versions are made by adding options to its URL:
+
+| Version | Used for |
+|---|---|
+| `medium` (fits 1000×1000) | Cards, carousels, map, video stills |
+| `large` (fits 2048×2048) | The viewer |
+| Full size | "View full size". HEIC is converted to JPEG at full resolution |
+| Stored file | "Download original", and video playback |
+
+If a browser reports that it can't play a video, the viewer tries an H.264 copy. Cloudinary Free can't convert videos over 40 MB, so those get no still image or converted copy.
+
+The cover is the first photo, or a still from the first video if there are no photos. Items can't be reordered or captioned.
 
 ## Limits
 
@@ -122,15 +137,14 @@ The first photo is always the cover. Photos can't be reordered or captioned.
 
 | Limit | Value | Where |
 |---|---|---|
-| Photos per memory request | 20 | `routes/memories.js`, plus UI checks in `MemoryJournal.jsx` and `MemoryDetail.jsx` |
-| Photos per restaurant request | 10 | `routes/restaurants.js`, plus UI checks in `RestaurantJournal.jsx` |
-| File size | 20 MB | `middleware/upload.js` |
-| Stored photo dimensions | 1920×1920 | `middleware/upload.js` |
+| Items per memory | 200 | `routes/memories.js` and `frontend/src/media.js` |
+| Items per restaurant | 10 | `routes/restaurants.js` and `frontend/src/media.js` |
+| File size | 10 MB photo, 100 MB video | `frontend/src/media.js`; Cloudinary also enforces its own |
 | Users | 2 fixed names | Enums in both models, plus the frontend |
 | Allowed browser origins | localhost:3000, jwylie.dev (with and without www), jwwylie1.github.io | `server.js` |
 | Place search | Starts at 2 characters, 350 ms debounce, 6 results | `LocationSearch.jsx` |
 
-Library and database defaults also apply: JSON bodies are capped at 100 KB (comments), multipart text fields at 1 MB (notes), and a MongoDB document at 16 MB.
+Library and database defaults also apply: JSON bodies are capped at 1 MB (`server.js`), and a MongoDB document at 16 MB.
 
 ### Set by the providers
 
@@ -138,7 +152,7 @@ Library and database defaults also apply: JSON bodies are capped at 100 KB (comm
 
 | Provider | Free-plan limit | Effect here |
 |---|---|---|
-| [Cloudinary](https://cloudinary.com/pricing.md) | 10 MB per image; [25 credits/month](https://cloudinary.com/documentation/billing_and_plans), where 1 credit = 1 GB storage, 1 GB image bandwidth, or 1,000 transformations | Storage and viewing share one allowance |
+| [Cloudinary](https://cloudinary.com/pricing.md) | 10 MB per image, 100 MB per video; [25 credits/month](https://cloudinary.com/documentation/billing_and_plans), where 1 credit = 1 GB storage, 1 GB image bandwidth, or 1,000 transformations | Storage, viewing and conversions share one allowance. Roughly 4,000 originals at 4 MB uses 16 of the 25 credits; video uses it up much faster |
 | [Render](https://render.com/docs/free) | 512 MB RAM; sleeps after 15 idle minutes; 750 hours/month | First visit after idle can take up to about a minute |
 | [MongoDB Atlas](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) | 0.5 GB including indexes; pauses after 30 days without connections; backups only as a private preview | Ample space for text. **Don't assume backups exist** |
 | [Mapbox](https://www.mapbox.com/pricing/) | 100,000 geocoding requests/month | Far above two-person use |
@@ -169,20 +183,21 @@ Found by reading the code; only the date issue was reproduced (by running the sa
 ### Security and data safety
 
 1. **Login is deliberately simple.** One shared password (`middleware/auth.js`). The token doesn't expire; changing `SITE_PASSWORD` or `CLOUDINARY_API_SECRET` signs everyone out. The API trusts the chosen name, and Cloudinary photo URLs open without login for anyone who has the link.
-2. **Large uploads may crash the server.** 20 photos × 20 MB is 400 MB of buffers, close to all of a 512 MB instance.
-3. **Photos can be orphaned in Cloudinary.** Files upload before the document is validated and saved, so a failure there leaves them behind. Some delete failures are also ignored.
+2. **Originals keep their metadata**, which can include GPS location. Anyone with a photo's direct link could read it.
+3. **Files can be orphaned in Cloudinary.** Uploads finish before the memory is saved, so cancelling after a failed save leaves them behind. Failures while deleting a whole memory or restaurant are also ignored.
+4. **Cloudinary is the only copy the site keeps.** Keep the originals somewhere else too.
 
 ### Bugs
 
-4. **Dates show one day early in US time zones.** Dates are saved as midnight UTC and displayed in local time: a memory dated March 22 shows as March 21.
-5. **Editing a restaurant's location keeps the old coordinates.** The form sends `lat`/`lng`, but `PUT /restaurants/:id` ignores them.
-6. **Some values can't be cleared.** A restaurant's rating or visit date, and a memory's coordinates, survive being cleared in the edit form.
-7. **"Clear" on memory filters reloads with the old filter.** `loadAll()` runs before the state change takes effect.
-8. **Failures are silent.** Save and load errors show no message. Validation errors return HTTP 500 rather than 400.
+5. **Dates show one day early in US time zones.** Dates are saved as midnight UTC and displayed in local time: a memory dated March 22 shows as March 21.
+6. **Editing a restaurant's location keeps the old coordinates.** The form sends `lat`/`lng`, but `PUT /restaurants/:id` ignores them.
+7. **Some values can't be cleared.** A restaurant's rating or visit date, and a memory's coordinates, survive being cleared in the edit form.
+8. **"Clear" on memory filters reloads with the old filter.** `loadAll()` runs before the state change takes effect.
+9. **Some failures are silent.** Upload and save errors are shown, but failures to load, comment or delete a whole entry aren't.
 
 ## Changing common limits
 
-- **Photo count:** change `upload.array('photos', N)` in both the POST and PUT routes, and every matching `20` or `10` in the page components. For a true cap, also check `photos.length` in PUT.
-- **File size:** change `fileSize` in `upload.js`. Going past 10 MB also needs a paid Cloudinary plan or resizing in the browser first.
-- **Photo resolution:** change `transformation` in `upload.js`. This affects new uploads only.
+- **Item count:** change `MAX_MEDIA` in the route file and the matching constant in `frontend/src/media.js`.
+- **File size:** change the constants in `frontend/src/media.js`. Going higher needs a paid Cloudinary plan, and files over 100 MB also need chunked uploads.
+- **Display size:** change `SIZES` in `frontend/src/media.js`. Applies to every photo, and originals aren't affected.
 - **People:** update the enums in both models, `LoginPage.jsx`, and the `visitedBy` filters in `routes/restaurants.js` and `RestaurantJournal.jsx`.

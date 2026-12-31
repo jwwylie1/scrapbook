@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { mediaFields } = require('../media');
 
 const commentSchema = new mongoose.Schema({
   author: { type: String, enum: ['Jonathan', 'Panayiota'], required: true },
@@ -9,7 +10,7 @@ const commentSchema = new mongoose.Schema({
 const memorySchema = new mongoose.Schema({
   title: { type: String, required: true },
   date: { type: Date, required: true },
-  photos: [{ url: String, publicId: String }],
+  photos: [mediaFields],
   location: {
     city: String,
     state: String,

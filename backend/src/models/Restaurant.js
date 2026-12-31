@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { mediaFields } = require('../media');
 
 const ratingSchema = new mongoose.Schema({
   taste: { type: Number, min: 1, max: 10 },
@@ -22,7 +23,7 @@ const restaurantSchema = new mongoose.Schema({
   timesVisited: { type: Number, default: 1 },
   ratings: ratingSchema,
   notes: String,
-  photos: [{ url: String, publicId: String }],
+  photos: [mediaFields],
   visitedBy: { type: String, enum: ['Both', 'Jonathan', 'Panayiota'], default: 'Both' },
   addedBy: { type: String, enum: ['Jonathan', 'Panayiota'], required: true },
   createdAt: { type: Date, default: Date.now },

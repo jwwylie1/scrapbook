@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getMemories, updateMemory, deleteMemory, deleteMemoryPhoto, addComment } from '../api';
 import { useAuth } from '../context/AuthContext';
 import LocationSearch from '../components/LocationSearch';
+import { PickedPreview, MediaTile, MediaViewer } from '../components/Media';
+import { MAX_MEMORY_MEDIA, pickFiles, saveError, uploadAll } from '../media';
 
 function formatDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -27,6 +29,9 @@ export default function MemoryDetail() {
   const [editCountry, setEditCountry] = useState('');
   const [newPhotos, setNewPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [percent, setPercent] = useState(null);
+  const [error, setError] = useState('');
+  const [viewing, setViewing] = useState(null);
 
   useEffect(() => { load(); }, [id]);
 
@@ -69,28 +74,36 @@ export default function MemoryDetail() {
 
   async function saveEdit() {
     setSaving(true);
-    const fd = new FormData();
-    fd.append('title', editTitle);
-    fd.append('date', editDate);
-    fd.append('city', editCity);
-    fd.append('state', editState);
-    fd.append('country', editCountry);
-    if (editLocation?.lat) fd.append('lat', editLocation.lat);
-    if (editLocation?.lng) fd.append('lng', editLocation.lng);
-    newPhotos.forEach(p => fd.append('photos', p.file));
+    setError('');
     try {
-      const r = await updateMemory(id, fd);
+      if (newPhotos.length) setPercent(0);
+      const uploaded = await uploadAll(newPhotos, setPercent);
+      setPercent(null);
+      const r = await updateMemory(id, {
+        title: editTitle, date: editDate, city: editCity, state: editState, country: editCountry,
+        lat: editLocation?.lat, lng: editLocation?.lng,
+        photos: uploaded
+      });
       setMemory(r.data);
+      newPhotos.forEach(p => URL.revokeObjectURL(p.preview));
       setNewPhotos([]);
       setEditing(false);
+    } catch (e) {
+      setError(saveError(e));
     } finally {
+      setPercent(null);
       setSaving(false);
     }
   }
 
   async function removePhoto(publicId) {
-    const r = await deleteMemoryPhoto(id, publicId);
-    setMemory(r.data);
+    if (!window.confirm('Permanently delete this photo or video?')) return;
+    try {
+      const r = await deleteMemoryPhoto(id, publicId);
+      setMemory(r.data);
+    } catch (e) {
+      setError(saveError(e));
+    }
   }
 
   async function submitComment() {
@@ -118,7 +131,7 @@ export default function MemoryDetail() {
         <span className="page-title" style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {memory.title}
         </span>
-        <button className="icon-btn" onClick={() => setEditing(e => !e)} style={{ color: editing ? 'var(--pink-dark)' : undefined }}>
+        <button className="icon-btn" disabled={saving} onClick={() => setEditing(e => !e)} style={{ color: editing ? 'var(--pink-dark)' : undefined }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
             <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -131,13 +144,17 @@ export default function MemoryDetail() {
         <div className="photo-carousel">
           {memory.photos.map((p, i) => (
             <div key={i} style={{ position: 'relative', flexShrink: 0 }}>
-              <img src={p.url} alt="" style={{ height: 260, width: 'auto', borderRadius: 'var(--radius)', objectFit: 'cover' }} />
-              {editing && (
+              <MediaTile media={p} height={260} onOpen={() => setViewing(i)} />
+              {editing && !saving && (
                 <button className="photo-remove" style={{ width: 28, height: 28, top: 8, right: 8 }} onClick={() => removePhoto(p.publicId)}>×</button>
               )}
             </div>
           ))}
         </div>
+      )}
+
+      {viewing !== null && memory.photos[viewing] && (
+        <MediaViewer items={memory.photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
       )}
 
       {/* Edit form */}
@@ -176,28 +193,31 @@ export default function MemoryDetail() {
             <div className="photo-grid" style={{ marginBottom: 12 }}>
               {newPhotos.map((p, i) => (
                 <div key={i} className="photo-thumb-wrap">
-                  <img src={p.preview} alt="" className="photo-thumb" />
-                  <button className="photo-remove" onClick={() => {
+                  <PickedPreview item={p} className="photo-thumb" />
+                  {!saving && <button className="photo-remove" onClick={() => {
                     URL.revokeObjectURL(p.preview);
                     setNewPhotos(ps => ps.filter((_, j) => j !== i));
-                  }}>×</button>
+                  }}>×</button>}
                 </div>
               ))}
             </div>
           )}
 
-          {(memory.photos?.length + newPhotos.length) < 20 && (
+          {!saving && (memory.photos.length + newPhotos.length) < MAX_MEMORY_MEDIA && (
             <>
-              <button className="btn-secondary" onClick={() => fileRef.current.click()}>+ Add Photos</button>
-              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e => {
-                const arr = Array.from(e.target.files).slice(0, 20 - memory.photos.length - newPhotos.length);
-                setNewPhotos(p => [...p, ...arr.map(f => ({ file: f, preview: URL.createObjectURL(f) }))]);
+              <button className="btn-secondary" onClick={() => fileRef.current.click()}>+ Add Photos & Videos</button>
+              <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={e => {
+                const { items, problem } = pickFiles(e.target.files, MAX_MEMORY_MEDIA - memory.photos.length - newPhotos.length);
+                setNewPhotos(p => [...p, ...items]);
+                setError(problem);
+                e.target.value = '';
               }} />
             </>
           )}
 
-          <button className="btn-primary" onClick={saveEdit} disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
-          <button className="btn-secondary" onClick={handleDelete} style={{ color: '#ef4444', borderColor: '#fca5a5', marginTop: 8 }}>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <button className="btn-primary" onClick={saveEdit} disabled={saving}>{!saving ? 'Save Changes' : percent === null ? 'Saving…' : `Uploading ${percent}%…`}</button>
+          <button className="btn-secondary" onClick={handleDelete} disabled={saving} style={{ color: '#ef4444', borderColor: '#fca5a5', marginTop: 8 }}>
             Delete Memory
           </button>
         </div>

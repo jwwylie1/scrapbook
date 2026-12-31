@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { getRestaurants, createRestaurant, updateRestaurant, deleteRestaurant, deleteRestaurantPhoto } from '../api';
 import LocationSearch from '../components/LocationSearch';
 import Drawer from '../components/Drawer';
+import { PickedPreview, MediaTile, MediaViewer } from '../components/Media';
+import { MAX_RESTAURANT_MEDIA, coverUrl, pickFiles, saveError, uploadAll } from '../media';
 import { useAuth } from '../context/AuthContext';
 
 const CUISINES = ['American', 'Italian', 'Mexican', 'Japanese', 'Chinese', 'Thai', 'Indian', 'Mediterranean', 'Greek', 'French', 'Korean', 'Vietnamese', 'Middle Eastern', 'Spanish', 'Cuban', 'Dessert', 'Other'];
@@ -133,8 +135,8 @@ export default function RestaurantJournal() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
                 {score && <div className="restaurant-score" style={{ color: scoreColor(score) }}>{score}</div>}
-                {r.photos?.length > 0 && (
-                  <img src={r.photos[0].url} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', opacity: 0.85 }} />
+                {coverUrl(r.photos) && (
+                  <img loading="lazy" src={coverUrl(r.photos)} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', opacity: 0.85 }} />
                 )}
               </div>
             </div>
@@ -163,6 +165,11 @@ export default function RestaurantJournal() {
 
 function RestaurantDetail({ restaurant: r, onClose, onEdit }) {
   const score = overallScore(r);
+  const [viewing, setViewing] = useState(null);
+
+  if (viewing !== null) return (
+    <MediaViewer items={r.photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+  );
 
   return (
     <Drawer onClose={onClose} title={null}>
@@ -191,7 +198,7 @@ function RestaurantDetail({ restaurant: r, onClose, onEdit }) {
         <div style={{ margin: '0 -20px 20px', padding: '0 20px' }}>
           <div className="photo-carousel">
             {r.photos.map((p, i) => (
-              <img key={i} src={p.url} alt="" style={{ height: 220, width: 'auto', borderRadius: 'var(--radius)', objectFit: 'cover', flexShrink: 0 }} />
+              <MediaTile key={i} media={p} height={220} onOpen={() => setViewing(i)} />
             ))}
           </div>
         </div>
@@ -265,6 +272,9 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
   const [existingPhotos, setExistingPhotos] = useState(existing?.photos || []);
   const [newPhotos, setNewPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [percent, setPercent] = useState(null);
+  const [error, setError] = useState('');
+  const [viewing, setViewing] = useState(null);
   const fileRef = useRef();
 
   function handleLocationSelect(loc) {
@@ -274,42 +284,45 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
   }
 
   async function removeExistingPhoto(publicId) {
-    await deleteRestaurantPhoto(existing._id, publicId);
-    setExistingPhotos(p => p.filter(x => x.publicId !== publicId));
+    if (!window.confirm('Permanently delete this photo or video?')) return;
+    try {
+      await deleteRestaurantPhoto(existing._id, publicId);
+      setExistingPhotos(p => p.filter(x => x.publicId !== publicId));
+    } catch (e) {
+      setError(saveError(e));
+    }
   }
 
   function addFiles(files) {
     const total = existingPhotos.length + newPhotos.length;
-    const arr = Array.from(files).slice(0, 10 - total);
-    setNewPhotos(p => [...p, ...arr.map(f => ({ file: f, preview: URL.createObjectURL(f) }))]);
+    const { items, problem } = pickFiles(files, MAX_RESTAURANT_MEDIA - total);
+    setNewPhotos(p => [...p, ...items]);
+    setError(problem);
   }
 
   async function save() {
     if (!name) return;
     setSaving(true);
-    const fd = new FormData();
-    fd.append('name', name);
-    fd.append('cuisine', cuisine);
-    fd.append('city', city);
-    fd.append('state', state);
-    fd.append('country', country);
-    if (location?.lat) fd.append('lat', location.lat);
-    if (location?.lng) fd.append('lng', location.lng);
-    fd.append('dateVisited', dateVisited);
-    fd.append('timesVisited', timesVisited);
-    fd.append('notes', notes);
-    fd.append('addedBy', user);
-    fd.append('visitedBy', visitedBy);
-    newPhotos.forEach(p => fd.append('photos', p.file));
-    if (taste) fd.append('taste', taste);
-    if (value) fd.append('value', value);
-    if (vibe) fd.append('vibe', vibe);
-    if (service) fd.append('service', service);
+    setError('');
     try {
-      if (existing) await updateRestaurant(existing._id, fd);
-      else await createRestaurant(fd);
+      if (newPhotos.length) setPercent(0);
+      const uploaded = await uploadAll(newPhotos, setPercent);
+      setPercent(null);
+      const data = {
+        name, cuisine, city, state, country,
+        lat: location?.lat, lng: location?.lng,
+        dateVisited, timesVisited, notes, addedBy: user, visitedBy,
+        taste: taste || undefined, value: value || undefined,
+        vibe: vibe || undefined, service: service || undefined,
+        photos: uploaded
+      };
+      if (existing) await updateRestaurant(existing._id, data);
+      else await createRestaurant(data);
       onSaved();
+    } catch (e) {
+      setError(saveError(e));
     } finally {
+      setPercent(null);
       setSaving(false);
     }
   }
@@ -321,7 +334,8 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
   }
 
   return (
-    <Drawer onClose={onClose} title={existing ? 'Edit Restaurant' : 'New Restaurant'}>
+    <>
+    <Drawer onClose={onClose} locked={saving} title={existing ? 'Edit Restaurant' : 'New Restaurant'}>
 
         <div className="form-group">
           <label>Name *</label>
@@ -381,32 +395,32 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
         {/* Photos — only shown/managed when editing, uploadable on create too */}
         {(existingPhotos.length > 0 || newPhotos.length > 0 || true) && (
           <div style={{ marginBottom: 16 }}>
-            <label>Photos ({existingPhotos.length + newPhotos.length}/10)</label>
+            <label>Photos & videos ({existingPhotos.length + newPhotos.length}/{MAX_RESTAURANT_MEDIA})</label>
             {(existingPhotos.length > 0 || newPhotos.length > 0) && (
               <div className="photo-carousel" style={{ marginBottom: 8 }}>
                 {existingPhotos.map((p, i) => (
                   <div key={i} style={{ position: 'relative', flexShrink: 0 }}>
-                    <img src={p.url} alt="" style={{ height: 120, width: 'auto', borderRadius: 'var(--radius-sm)', objectFit: 'cover' }} />
-                    <button className="photo-remove" style={{ width: 26, height: 26, top: 6, right: 6 }}
-                      onClick={() => removeExistingPhoto(p.publicId)}>×</button>
+                    <MediaTile media={p} height={120} onOpen={() => setViewing(i)} />
+                    {!saving && <button className="photo-remove" style={{ width: 26, height: 26, top: 6, right: 6 }}
+                      onClick={() => removeExistingPhoto(p.publicId)}>×</button>}
                   </div>
                 ))}
                 {newPhotos.map((p, i) => (
                   <div key={`new-${i}`} style={{ position: 'relative', flexShrink: 0 }}>
-                    <img src={p.preview} alt="" style={{ height: 120, width: 'auto', borderRadius: 'var(--radius-sm)', objectFit: 'cover' }} />
-                    <button className="photo-remove" style={{ width: 26, height: 26, top: 6, right: 6 }}
-                      onClick={() => { URL.revokeObjectURL(p.preview); setNewPhotos(ps => ps.filter((_, j) => j !== i)); }}>×</button>
+                    <PickedPreview item={p} style={{ height: 120, width: 'auto', borderRadius: 'var(--radius-sm)', objectFit: 'cover' }} />
+                    {!saving && <button className="photo-remove" style={{ width: 26, height: 26, top: 6, right: 6 }}
+                      onClick={() => { URL.revokeObjectURL(p.preview); setNewPhotos(ps => ps.filter((_, j) => j !== i)); }}>×</button>}
                   </div>
                 ))}
               </div>
             )}
-            {existingPhotos.length + newPhotos.length < 10 && (
+            {!saving && existingPhotos.length + newPhotos.length < MAX_RESTAURANT_MEDIA && (
               <>
                 <button className="btn-secondary" style={{ padding: '8px 16px', width: 'auto', marginTop: 0 }}
                   onClick={() => fileRef.current.click()}>
-                  + Add Photos
+                  + Add Photos & Videos
                 </button>
-                <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e => addFiles(e.target.files)} />
+                <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
               </>
             )}
           </div>
@@ -417,15 +431,20 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
           <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Anything memorable?" />
         </div>
 
+        {error && <div className="form-error" role="alert">{error}</div>}
         <button className="btn-primary" onClick={save} disabled={saving || !name}>
-          {saving ? 'Saving…' : existing ? 'Save Changes' : 'Add Restaurant'}
+          {saving ? (percent === null ? 'Saving…' : `Uploading ${percent}%…`) : existing ? 'Save Changes' : 'Add Restaurant'}
         </button>
         {existing && (
-          <button className="btn-secondary" onClick={handleDelete} style={{ color: '#ef4444', borderColor: '#fca5a5', marginTop: 8 }}>
+          <button className="btn-secondary" onClick={handleDelete} disabled={saving} style={{ color: '#ef4444', borderColor: '#fca5a5', marginTop: 8 }}>
             Remove
           </button>
         )}
-        <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
     </Drawer>
+    {viewing !== null && existingPhotos[viewing] && (
+      <MediaViewer items={existingPhotos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+    )}
+    </>
   );
 }

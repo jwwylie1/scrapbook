@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import MapView from '../components/MapView';
 import LocationSearch from '../components/LocationSearch';
 import Drawer from '../components/Drawer';
+import { PickedPreview } from '../components/Media';
+import { MAX_MEMORY_MEDIA, coverUrl, pickFiles, saveError, uploadAll } from '../media';
 
 const PlusIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -128,8 +130,8 @@ export default function MemoryJournal() {
         memories.map(m => (
           <div key={m._id} className="memory-card" onClick={() => navigate(`/memories/${m._id}`)}>
             <div className="memory-cover-wrap">
-              {m.photos?.length > 0
-                ? <img src={m.photos[0].url} alt={m.title} className="memory-photo" />
+              {coverUrl(m.photos)
+                ? <img loading="lazy" src={coverUrl(m.photos)} alt={m.title} className="memory-photo" />
                 : <div className="memory-photo-placeholder">📸</div>}
               {m.photos?.length > 1 && (
                 <span className="memory-photo-count">📷 {m.photos.length}</span>
@@ -163,6 +165,8 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
   const [country, setCountry] = useState('');
   const [photos, setPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [percent, setPercent] = useState(null);
+  const [error, setError] = useState('');
   const fileRef = useRef();
 
   function handleLocationSelect(loc) {
@@ -177,8 +181,9 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
   }
 
   function addFiles(files) {
-    const arr = Array.from(files).slice(0, 20 - photos.length);
-    setPhotos(p => [...p, ...arr.map(f => ({ file: f, preview: URL.createObjectURL(f) }))]);
+    const { items, problem } = pickFiles(files, MAX_MEMORY_MEDIA - photos.length);
+    setPhotos(p => [...p, ...items]);
+    setError(problem);
   }
 
   function removePhoto(i) {
@@ -188,26 +193,27 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
   async function save() {
     if (!title) return;
     setSaving(true);
-    const fd = new FormData();
-    fd.append('title', title);
-    fd.append('date', date);
-    fd.append('city', city);
-    fd.append('state', state);
-    fd.append('country', country);
-    if (location?.lat) fd.append('lat', location.lat);
-    if (location?.lng) fd.append('lng', location.lng);
-    fd.append('createdBy', user);
-    photos.forEach(p => fd.append('photos', p.file));
+    setError('');
     try {
-      await createMemory(fd);
+      if (photos.length) setPercent(0);
+      const uploaded = await uploadAll(photos, setPercent);
+      setPercent(null);
+      await createMemory({
+        title, date, city, state, country,
+        lat: location?.lat, lng: location?.lng,
+        createdBy: user, photos: uploaded
+      });
       onSaved();
+    } catch (e) {
+      setError(saveError(e));
     } finally {
+      setPercent(null);
       setSaving(false);
     }
   }
 
   return (
-    <Drawer onClose={onClose} title="New Memory">
+    <Drawer onClose={onClose} locked={saving} title="New Memory">
 
         <div className="form-group">
           <label>Title</label>
@@ -241,24 +247,25 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
           </div>
         )}
 
-        <label>Photos ({photos.length}/20)</label>
+        <label>Photos & videos ({photos.length}/{MAX_MEMORY_MEDIA})</label>
         <div className="photo-grid" style={{ marginBottom: 16 }}>
           {photos.map((p, i) => (
             <div key={i} className="photo-thumb-wrap">
-              <img src={p.preview} alt="" className="photo-thumb" />
-              <button className="photo-remove" onClick={() => removePhoto(i)}>×</button>
+              <PickedPreview item={p} className="photo-thumb" />
+              {!saving && <button className="photo-remove" onClick={() => removePhoto(i)}>×</button>}
             </div>
           ))}
-          {photos.length < 20 && (
+          {!saving && photos.length < MAX_MEMORY_MEDIA && (
             <div className="photo-upload-btn" onClick={() => fileRef.current.click()}>+</div>
           )}
         </div>
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e => addFiles(e.target.files)} />
+        <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
 
+        {error && <div className="form-error" role="alert">{error}</div>}
         <button className="btn-primary" onClick={save} disabled={saving || !title}>
-          {saving ? 'Saving…' : 'Save Memory'}
+          {!saving ? 'Save Memory' : percent === null ? 'Saving…' : `Uploading ${percent}%…`}
         </button>
-        <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
     </Drawer>
   );
 }

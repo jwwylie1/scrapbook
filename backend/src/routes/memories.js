@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const Memory = require('../models/Memory');
-const { upload, uploadFiles, cloudinary } = require('../middleware/upload');
+const { parseMedia, destroyMedia, destroyAll } = require('../media');
+
+const MAX_MEDIA = 200; // keep in sync with frontend/src/media.js
 
 router.get('/', async (req, res) => {
   try {
@@ -11,7 +13,7 @@ router.get('/', async (req, res) => {
     const memories = await Memory.find(filter).sort({ date: -1 });
     res.json(memories);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -35,14 +37,14 @@ router.get('/stats', async (req, res) => {
       cityList: [...cities].sort()
     });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
-router.post('/', upload.array('photos', 20), async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const { title, date, city, state, country, lat, lng, createdBy } = req.body;
-    const photos = await uploadFiles(req.files);
+    const photos = parseMedia(req.body.photos, 0, MAX_MEDIA);
     const memory = await Memory.create({
       title, date, createdBy,
       photos,
@@ -50,11 +52,11 @@ router.post('/', upload.array('photos', 20), async (req, res) => {
     });
     res.status(201).json(memory);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
-router.put('/:id', upload.array('photos', 20), async (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
     const memory = await Memory.findById(req.params.id);
     if (!memory) return res.status(404).json({ error: 'Not found' });
@@ -66,14 +68,11 @@ router.put('/:id', upload.array('photos', 20), async (req, res) => {
     if (country !== undefined) memory.location.country = country;
     if (lat) memory.location.lat = +lat;
     if (lng) memory.location.lng = +lng;
-    if (req.files?.length) {
-      const newPhotos = await uploadFiles(req.files);
-      memory.photos.push(...newPhotos);
-    }
+    memory.photos.push(...parseMedia(req.body.photos, memory.photos.length, MAX_MEDIA));
     await memory.save();
     res.json(memory);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -82,12 +81,14 @@ router.delete('/:id/photos/:publicId', async (req, res) => {
     const memory = await Memory.findById(req.params.id);
     if (!memory) return res.status(404).json({ error: 'Not found' });
     const pid = decodeURIComponent(req.params.publicId);
-    await cloudinary.uploader.destroy(pid);
+    const photo = memory.photos.find(p => p.publicId === pid);
+    if (!photo) return res.status(404).json({ error: 'Photo not found' });
+    await destroyMedia(photo);
     memory.photos = memory.photos.filter(p => p.publicId !== pid);
     await memory.save();
     res.json(memory);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -99,7 +100,7 @@ router.post('/:id/comments', async (req, res) => {
     await memory.save();
     res.json(memory);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -107,13 +108,11 @@ router.delete('/:id', async (req, res) => {
   try {
     const memory = await Memory.findById(req.params.id);
     if (!memory) return res.status(404).json({ error: 'Not found' });
-    for (const p of memory.photos) {
-      await cloudinary.uploader.destroy(p.publicId).catch(() => {});
-    }
+    await destroyAll(memory.photos);
     await memory.deleteOne();
     res.json({ ok: true });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 

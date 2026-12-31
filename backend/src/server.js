@@ -3,6 +3,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const { login, requireAuth } = require('./middleware/auth');
+const { signUpload } = require('./media');
 
 const app = express();
 
@@ -14,9 +15,10 @@ app.use(cors({
     'https://jwwylie1.github.io'
   ]
 }));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 app.post('/api/login', login);
+app.post('/api/uploads/sign', requireAuth, signUpload);
 app.use('/api/memories', requireAuth, require('./routes/memories'));
 app.use('/api/restaurants', requireAuth, require('./routes/restaurants'));
 

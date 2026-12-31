@@ -1,5 +1,6 @@
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
+import { coverUrl } from '../media';
 
 // Fix default marker icon
 delete L.Icon.Default.prototype._getIconUrl;
@@ -37,8 +38,8 @@ export default function MapView({ memories, onMemoryClick }) {
               <span style={{ fontSize: 12, color: '#666' }}>
                 {new Date(m.date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
               </span>
-              {m.photos?.length > 0 && (
-                <img src={m.photos[0].url} alt="" style={{ width: '100%', marginTop: 6, borderRadius: 6, maxHeight: 80, objectFit: 'cover' }} />
+              {coverUrl(m.photos) && (
+                <img src={coverUrl(m.photos)} alt="" style={{ width: '100%', marginTop: 6, borderRadius: 6, maxHeight: 80, objectFit: 'cover' }} />
               )}
             </div>
           </Popup>

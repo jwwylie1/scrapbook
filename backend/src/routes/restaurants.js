@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const Restaurant = require('../models/Restaurant');
-const { upload, uploadFiles, cloudinary } = require('../middleware/upload');
+const { parseMedia, destroyMedia, destroyAll } = require('../media');
+
+const MAX_MEDIA = 10; // keep in sync with frontend/src/media.js
 
 router.get('/', async (req, res) => {
   try {
@@ -15,7 +17,7 @@ router.get('/', async (req, res) => {
     const restaurants = await Restaurant.find(filter).sort({ createdAt: -1 });
     res.json(restaurants);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -24,14 +26,14 @@ router.get('/count', async (req, res) => {
     const count = await Restaurant.countDocuments();
     res.json({ count });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
-router.post('/', upload.array('photos', 10), async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const { name, cuisine, city, state, country, address, lat, lng, dateVisited, timesVisited, taste, value, vibe, service, notes, addedBy, visitedBy } = req.body;
-    const photos = await uploadFiles(req.files);
+    const photos = parseMedia(req.body.photos, 0, MAX_MEDIA);
     const restaurant = await Restaurant.create({
       name, cuisine, notes, addedBy, visitedBy: visitedBy || 'Both',
       dateVisited: dateVisited || undefined,
@@ -47,11 +49,11 @@ router.post('/', upload.array('photos', 10), async (req, res) => {
     });
     res.status(201).json(restaurant);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
-router.put('/:id', upload.array('photos', 10), async (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
     const r = await Restaurant.findById(req.params.id);
     if (!r) return res.status(404).json({ error: 'Not found' });
@@ -66,13 +68,11 @@ router.put('/:id', upload.array('photos', 10), async (req, res) => {
     ['taste', 'value', 'vibe', 'service'].forEach(k => {
       if (req.body[k] !== undefined) r.ratings[k] = +req.body[k];
     });
-    if (req.files?.length) {
-      r.photos.push(...(await uploadFiles(req.files)));
-    }
+    r.photos.push(...parseMedia(req.body.photos, r.photos.length, MAX_MEDIA));
     await r.save();
     res.json(r);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -81,12 +81,14 @@ router.delete('/:id/photos/:publicId', async (req, res) => {
     const r = await Restaurant.findById(req.params.id);
     if (!r) return res.status(404).json({ error: 'Not found' });
     const pid = decodeURIComponent(req.params.publicId);
-    await cloudinary.uploader.destroy(pid).catch(() => {});
+    const photo = r.photos.find(p => p.publicId === pid);
+    if (!photo) return res.status(404).json({ error: 'Photo not found' });
+    await destroyMedia(photo);
     r.photos = r.photos.filter(p => p.publicId !== pid);
     await r.save();
     res.json(r);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -94,13 +96,11 @@ router.delete('/:id', async (req, res) => {
   try {
     const r = await Restaurant.findById(req.params.id);
     if (!r) return res.status(404).json({ error: 'Not found' });
-    for (const p of r.photos) {
-      await cloudinary.uploader.destroy(p.publicId).catch(() => {});
-    }
+    await destroyAll(r.photos);
     await r.deleteOne();
     res.json({ ok: true });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
