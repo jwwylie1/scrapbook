@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 
-export default function Drawer({ onClose: close, locked = false, title, children }) {
+// explicitClose: only the X (or the form's own Cancel) closes it, so a stray tap
+// outside or a swipe down can't discard what was typed
+export default function Drawer({ onClose: close, locked = false, explicitClose = false, title, children }) {
   // Locked while saving, so an upload can't be dismissed by accident
   const onClose = () => { if (!locked) close(); };
   const drawerRef = useRef();
@@ -33,16 +35,20 @@ export default function Drawer({ onClose: close, locked = false, title, children
   }
 
   return (
-    <div className="overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" onClick={e => !explicitClose && e.target === e.currentTarget && onClose()}>
       <div className="drawer" ref={drawerRef}>
-        <div
-          className="drawer-handle"
-          onClick={onClose}
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          style={{ cursor: 'pointer', padding: '8px 0', margin: '-8px auto 8px', width: 60 }}
-        />
+        {explicitClose ? (
+          <button type="button" className="drawer-close" onClick={onClose} disabled={locked} aria-label="Close">×</button>
+        ) : (
+          <div
+            className="drawer-handle"
+            onClick={onClose}
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
+            style={{ cursor: 'pointer', padding: '8px 0', margin: '-8px auto 8px', width: 60 }}
+          />
+        )}
         {title && <div className="drawer-title">{title}</div>}
         {children}
       </div>

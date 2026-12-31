@@ -408,6 +408,24 @@ body {
   margin: -8px auto 16px;
 }
 
+.drawer-close {
+  position: sticky; /* stays reachable while a long form scrolls */
+  top: 0;
+  float: right;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  margin: -10px -10px 0 0;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  color: var(--text);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.drawer-close:disabled { opacity: 0.4; cursor: default; }
+
 .drawer-title {
   font-size: 18px;
   font-weight: 700;

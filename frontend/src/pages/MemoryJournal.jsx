@@ -155,13 +155,13 @@ export default function MemoryJournal() {
       )}
 
       {showCreate && (
-        <CreateMemoryDrawer user={user} places={stats.placeList} onClose={() => setShowCreate(false)} onSaved={() => { setShowCreate(false); loadAll(); }} />
+        <CreateMemoryDrawer user={user} onClose={() => setShowCreate(false)} onSaved={() => { setShowCreate(false); loadAll(); }} />
       )}
     </div>
   );
 }
 
-function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
+function CreateMemoryDrawer({ user, onClose, onSaved }) {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(today());
   const [rows, setRows] = useState(() => [newRow()]);
@@ -203,7 +203,7 @@ function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
   }
 
   return (
-    <Drawer onClose={onClose} locked={saving} title="New Memory">
+    <Drawer onClose={onClose} locked={saving} explicitClose title="New Memory">
 
         <div className="form-group">
           <label>Title</label>
@@ -214,7 +214,7 @@ function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
           <input type="date" value={date} onChange={e => setDate(e.target.value)} />
         </div>
 
-        <LocationsInput rows={rows} onChange={setRows} places={places} disabled={saving} />
+        <LocationsInput rows={rows} onChange={setRows} disabled={saving} />
 
         <label>Photos & videos ({photos.length}/{MAX_MEMORY_MEDIA})</label>
         <div className="photo-grid" style={{ marginBottom: 16 }}>

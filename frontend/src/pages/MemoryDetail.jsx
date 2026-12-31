@@ -27,7 +27,6 @@ export default function MemoryDetail() {
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState('');
   const [editLocations, setEditLocations] = useState([]);
-  const [places, setPlaces] = useState([]);
   const [newPhotos, setNewPhotos] = useState([]);
   const [newCover, setNewCover] = useState(null); // cover picked from newPhotos, which can only be saved with them
   const [savingCover, setSavingCover] = useState(false);
@@ -43,7 +42,6 @@ export default function MemoryDetail() {
     try {
       const r = await getMemories();
       const m = r.data.find(x => x._id === id);
-      setPlaces([...new Set(r.data.flatMap(x => x.locations.map(l => l.place)).filter(Boolean))].sort());
       if (m) {
         setMemory(m);
         setEditTitle(m.title);
@@ -213,7 +211,7 @@ export default function MemoryDetail() {
             <input type="date" value={editDate} onChange={e => setEditDate(e.target.value)} />
           </div>
 
-          <LocationsInput rows={editLocations} onChange={setEditLocations} places={places} disabled={saving} />
+          <LocationsInput rows={editLocations} onChange={setEditLocations} disabled={saving} />
 
           {newPhotos.length > 0 && (
             <div className="photo-grid" style={{ marginBottom: 12 }}>

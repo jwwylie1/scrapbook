@@ -1,12 +1,25 @@
+import { useEffect, useMemo, useState } from 'react';
+import { getMemories } from '../api';
 import LocationSearch from './LocationSearch';
 import PlaceInput from './PlaceInput';
-import { hasPin, newRow } from '../locations';
+import { hasPin, newRow, setPlace } from '../locations';
 
 const FIELDS = [['city', 'City'], ['state', 'State'], ['country', 'Country']];
 
-// Editable list of locations, each with a map search and a free-text place
-export default function LocationsInput({ rows, onChange, places, disabled }) {
-  const update = (key, changes) => onChange(rows.map(r => (r.key === key ? { ...r, ...changes } : r)));
+// Editable list of locations, each with a map search and a free-text place.
+// Entering a place used in an earlier memory fills in its location.
+export default function LocationsInput({ rows, onChange, disabled }) {
+  const [memories, setMemories] = useState([]);
+  const places = useMemo(
+    () => [...new Set(memories.flatMap(m => m.locations.map(l => l.place)).filter(Boolean))].sort(),
+    [memories]
+  );
+
+  // Without these the form still works, just with no suggestions or autofill
+  useEffect(() => { getMemories().then(r => setMemories(r.data)).catch(() => {}); }, []);
+
+  // A location edited by hand is no longer an autofilled one, so drop `before`
+  const update = (key, changes) => onChange(rows.map(r => (r.key === key ? { ...r, ...changes, before: undefined } : r)));
   const many = rows.length > 1;
 
   function select(key, loc) {
@@ -41,7 +54,7 @@ export default function LocationsInput({ rows, onChange, places, disabled }) {
             </div>
           )}
 
-          <PlaceInput value={r.place} onChange={place => update(r.key, { place })} suggestions={places} />
+          <PlaceInput value={r.place} onChange={place => onChange(rows.map(x => (x.key === r.key ? setPlace(x, place, memories) : x)))} suggestions={places} />
         </div>
       ))}
       <button type="button" className="btn-secondary location-add" disabled={disabled}

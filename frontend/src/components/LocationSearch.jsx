@@ -32,7 +32,7 @@ export default function LocationSearch({ value, onChange }) {
   const containerRef = useRef();
 
   useEffect(() => {
-    if (value?.label && query !== value.label) setQuery(value.label);
+    setQuery(value?.label || '');
   }, [value?.label]);
 
   useEffect(() => {
