@@ -31,7 +31,7 @@ export default function MemoryDetail() {
   const [newCover, setNewCover] = useState(null); // cover picked from newPhotos, which can only be saved with them
   const [savingCover, setSavingCover] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [percent, setPercent] = useState(null);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [viewing, setViewing] = useState(null);
 
@@ -76,9 +76,9 @@ export default function MemoryDetail() {
     setSaving(true);
     setError('');
     try {
-      if (newPhotos.length) setPercent(0);
-      const uploaded = await uploadAll(newPhotos, setPercent);
-      setPercent(null);
+      if (newPhotos.length) setProgress('Uploading 0%…');
+      const uploaded = await uploadAll(newPhotos, setProgress);
+      setProgress(null);
       const r = await updateMemory(id, {
         title: editTitle, date: editDate, locations: fromRows(editLocations),
         coverIndex: newCoverIndex === -1 ? undefined : coverIndex,
@@ -93,7 +93,7 @@ export default function MemoryDetail() {
     } catch (e) {
       setError(saveError(e));
     } finally {
-      setPercent(null);
+      setProgress(null);
       setSaving(false);
     }
   }
@@ -104,10 +104,10 @@ export default function MemoryDetail() {
     setError(problem);
     if (!items.length) return;
     setSaving(true);
-    setPercent(0);
+    setProgress('Uploading 0%…');
     try {
-      const uploaded = await uploadAll(items, setPercent);
-      setPercent(null);
+      const uploaded = await uploadAll(items, setProgress);
+      setProgress(null);
       setMemory((await updateMemory(id, { photos: uploaded })).data);
       items.forEach(p => URL.revokeObjectURL(p.preview));
     } catch (e) {
@@ -116,7 +116,7 @@ export default function MemoryDetail() {
       setEditing(true);
       setError(saveError(e));
     } finally {
-      setPercent(null);
+      setProgress(null);
       setSaving(false);
     }
   }
@@ -183,7 +183,7 @@ export default function MemoryDetail() {
           {showAddTile && (
             <button type="button" className={`add-tile${photoCount === 0 ? ' alone' : ''}`} disabled={saving}
               onClick={() => quickAddRef.current.click()}>
-              {saving ? (percent === null ? 'Saving…' : `Uploading ${percent}%…`) : (
+              {saving ? (progress || 'Saving…') : (
                 <><span className="add-tile-plus" aria-hidden="true">+</span>{photoCount ? 'Add more photos' : 'Add photos'}</>
               )}
             </button>
@@ -241,7 +241,7 @@ export default function MemoryDetail() {
           )}
 
           {error && <div className="form-error" role="alert">{error}</div>}
-          <button className="btn-primary" onClick={saveEdit} disabled={saving}>{!saving ? 'Save Changes' : percent === null ? 'Saving…' : `Uploading ${percent}%…`}</button>
+          <button className="btn-primary" onClick={saveEdit} disabled={saving}>{!saving ? 'Save Changes' : progress || 'Saving…'}</button>
           <button className="btn-secondary" onClick={handleDelete} disabled={saving} style={{ color: '#ef4444', borderColor: '#fca5a5', marginTop: 8 }}>
             Delete Memory
           </button>

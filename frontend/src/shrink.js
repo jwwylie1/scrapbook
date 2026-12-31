@@ -86,10 +86,17 @@ async function shrink(file, limit) {
   return (canTryLossless(file) && await lossless(img, file, limit)) || lossy(img, file, limit);
 }
 
-// One at a time: a decoded photo can take hundreds of MB of memory
+// One at a time: a photo or video being shrunk can take hundreds of MB of memory
 let queue = Promise.resolve();
-export function shrinkPhoto(file, limit) {
-  const result = queue.then(() => shrink(file, limit));
+function inTurn(work) {
+  const result = queue.then(work);
   queue = result.catch(() => {});
   return result;
 }
+
+export const shrinkPhoto = (file, limit) => inTurn(() => shrink(file, limit));
+
+export const shrinkVideo = (file, limit, onProgress) => inTurn(async () => {
+  const video = await import('./shrinkVideo');
+  return video.shrinkVideo(file, limit, onProgress);
+});

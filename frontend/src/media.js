@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { getUploadSignature } from './api';
-import { isGif, shrinkPhoto } from './shrink';
+import { isGif, shrinkPhoto, shrinkVideo } from './shrink';
 
 export const MAX_MEMORY_MEDIA = 200;     // keep in sync with backend/src/routes/memories.js
 export const MAX_RESTAURANT_MEDIA = 10;  // keep in sync with backend/src/routes/restaurants.js
@@ -16,13 +16,12 @@ const isVideoFile = f => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i
 export const isVideo = m => m.resourceType === 'video';
 
 // Splits picked files into items ready to preview and a message about any left out.
-// Photos over the limit are shrunk when uploaded, except GIFs, which would lose their animation.
+// Files over the limit are shrunk when uploaded, except GIFs, which would lose their animation.
 export function pickFiles(fileList, room) {
   const problems = [];
   const ok = Array.from(fileList).filter(f => {
-    const video = isVideoFile(f);
-    if (video ? f.size <= MAX_VIDEO_BYTES : f.size <= MAX_IMAGE_BYTES || !isGif(f)) return true;
-    problems.push(`${f.name} is ${(f.size / MB).toFixed(1)} MB (limit ${video ? '100 MB per video' : '10 MB per GIF'}).`);
+    if (f.size <= MAX_IMAGE_BYTES || !isGif(f)) return true;
+    problems.push(`${f.name} is ${(f.size / MB).toFixed(1)} MB (limit 10 MB per GIF).`);
     return false;
   });
   if (ok.length > room) problems.push(`Only ${room} more can be added, so ${ok.length - room} were left out.`);
@@ -32,12 +31,18 @@ export function pickFiles(fileList, room) {
   };
 }
 
-async function uploadOne(item, onBytes) {
-  if (!item.video && item.file.size > MAX_IMAGE_BYTES) {
+async function uploadOne(item, onBytes, onShrink) {
+  const limit = item.video ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  if (item.file.size > limit) {
     try {
-      item.file = await shrinkPhoto(item.file, MAX_IMAGE_BYTES);
-    } catch {
-      throw Object.assign(new Error(), { cantShrink: true });
+      item.file = item.video
+        ? await shrinkVideo(item.file, limit, done => onShrink(`Shrinking video ${Math.floor(done * 100)}%…`))
+        : await shrinkPhoto(item.file, limit);
+    } catch (e) {
+      console.error(e);
+      throw Object.assign(new Error(), { cantShrink: item.video ? 'video' : 'photo' });
+    } finally {
+      onShrink(null);
     }
   }
   const { data } = await getUploadSignature();
@@ -53,13 +58,16 @@ async function uploadOne(item, onBytes) {
 }
 
 // Finished uploads are remembered on each item, so saving again after a failure only sends the rest
-export async function uploadAll(items, onPercent) {
+// Calls onProgress with text to show, such as "Uploading 40%…"
+export async function uploadAll(items, onProgress) {
+  let shrinking = null; // shown instead of the upload percentage, being the slower part
   const sent = items.map(i => (i.uploaded ? i.file.size : 0));
   const report = (idx, bytes) => {
     sent[idx] = Math.min(bytes, items[idx].file.size);
     const total = items.reduce((n, i) => n + i.file.size, 0) || 1; // changes when a photo is shrunk
-    onPercent(Math.floor((sent.reduce((a, b) => a + b, 0) / total) * 100));
+    onProgress(shrinking || `Uploading ${Math.floor((sent.reduce((a, b) => a + b, 0) / total) * 100)}%…`);
   };
+  const showShrinking = idx => text => { shrinking = text; report(idx, 0); };
   let next = 0;
   let failed = null;
   async function worker() {
@@ -68,7 +76,7 @@ export async function uploadAll(items, onPercent) {
       const item = items[idx];
       if (item.uploaded) continue;
       try {
-        item.uploaded = await uploadOne(item, b => report(idx, b));
+        item.uploaded = await uploadOne(item, b => report(idx, b), showShrinking(idx));
       } catch (e) {
         failed = failed || Object.assign(e, { fileName: item.file.name });
       }
@@ -80,6 +88,7 @@ export async function uploadAll(items, onPercent) {
 }
 
 export function saveError(e) {
+  if (e.cantShrink === 'video') return `${e.fileName} is over 100 MB and this browser couldn't shrink it. Remove it, or try again in an up-to-date Chrome or Safari.`;
   if (e.cantShrink) return `${e.fileName} is over 10 MB and this browser couldn't shrink it. Remove it, or add a JPEG copy instead.`;
   const reason = e.response?.data?.error?.message || e.response?.data?.error || 'Connection problem.';
   return e.fileName

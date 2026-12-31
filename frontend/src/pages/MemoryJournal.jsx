@@ -167,7 +167,7 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
   const [rows, setRows] = useState(() => [newRow()]);
   const [photos, setPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [percent, setPercent] = useState(null);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const fileRef = useRef();
 
@@ -186,9 +186,9 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
     setSaving(true);
     setError('');
     try {
-      if (photos.length) setPercent(0);
-      const uploaded = await uploadAll(photos, setPercent);
-      setPercent(null);
+      if (photos.length) setProgress('Uploading 0%…');
+      const uploaded = await uploadAll(photos, setProgress);
+      setProgress(null);
       await createMemory({
         title, date, locations: fromRows(rows),
         createdBy: user, photos: uploaded
@@ -197,7 +197,7 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
     } catch (e) {
       setError(saveError(e));
     } finally {
-      setPercent(null);
+      setProgress(null);
       setSaving(false);
     }
   }
@@ -232,7 +232,7 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
 
         {error && <div className="form-error" role="alert">{error}</div>}
         <button className="btn-primary" onClick={save} disabled={saving || !title}>
-          {!saving ? 'Save Memory' : percent === null ? 'Saving…' : `Uploading ${percent}%…`}
+          {!saving ? 'Save Memory' : progress || 'Saving…'}
         </button>
         <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
     </Drawer>

@@ -275,7 +275,7 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
   const [existingPhotos, setExistingPhotos] = useState(existing?.photos || []);
   const [newPhotos, setNewPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [percent, setPercent] = useState(null);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [viewing, setViewing] = useState(null);
   const fileRef = useRef();
@@ -308,9 +308,9 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
     setSaving(true);
     setError('');
     try {
-      if (newPhotos.length) setPercent(0);
-      const uploaded = await uploadAll(newPhotos, setPercent);
-      setPercent(null);
+      if (newPhotos.length) setProgress('Uploading 0%…');
+      const uploaded = await uploadAll(newPhotos, setProgress);
+      setProgress(null);
       const data = {
         name, cuisine, city, state, country,
         lat: location?.lat, lng: location?.lng,
@@ -325,7 +325,7 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
     } catch (e) {
       setError(saveError(e));
     } finally {
-      setPercent(null);
+      setProgress(null);
       setSaving(false);
     }
   }
@@ -436,7 +436,7 @@ function RestaurantForm({ user, existing, onClose, onSaved, onDeleted }) {
 
         {error && <div className="form-error" role="alert">{error}</div>}
         <button className="btn-primary" onClick={save} disabled={saving || !name}>
-          {saving ? (percent === null ? 'Saving…' : `Uploading ${percent}%…`) : existing ? 'Save Changes' : 'Add Restaurant'}
+          {saving ? (progress || 'Saving…') : existing ? 'Save Changes' : 'Add Restaurant'}
         </button>
         {existing && (
           <button className="btn-secondary" onClick={handleDelete} disabled={saving} style={{ color: '#ef4444', borderColor: '#fca5a5', marginTop: 8 }}>

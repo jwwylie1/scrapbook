@@ -9,8 +9,8 @@ Written 2026-12-30 against commit `4c9d6d7`, plus the password login and direct 
 |---|---|
 | Photos and videos per memory | **200** in total, enforced by the UI and the API |
 | Photos and videos per restaurant | **10** in total, enforced the same way |
-| Max file size | **10 MB** per photo, **100 MB** per video (Cloudinary Free plan limits). Bigger photos are shrunk in the browser to fit; bigger GIFs and videos are rejected |
-| Where photos and videos live | Cloudinary, folder `jonayota`, as the **untouched original**, except photos over 10 MB (`frontend/src/shrink.js`). Photos added before this change were shrunk to 1920×1920 and stay that way |
+| Max file size | **10 MB** per photo, **100 MB** per video (Cloudinary Free plan limits). Bigger photos and videos are shrunk in the browser to fit; bigger GIFs are rejected |
+| Where photos and videos live | Cloudinary, folder `jonayota`, as the **untouched original**, except photos over 10 MB and videos over 100 MB (`frontend/src/shrink.js`, `shrinkVideo.js`). Photos added before this change were shrunk to 1920×1920 and stay that way |
 | Where everything else lives | MongoDB, in two collections: `memories` and `restaurants` |
 | Number of memories/restaurants | No limit in code; bounded by database and Cloudinary storage |
 | Video | Supported |
@@ -124,8 +124,8 @@ There is no `GET /memories/:id`; the detail page downloads every memory and pick
 
 The code is in `backend/src/media.js`, `frontend/src/media.js` and `frontend/src/components/Media.jsx`.
 
-1. The browser checks file sizes and lists any video or GIF that is too large.
-2. On save, photos over 10 MB are shrunk one at a time: PNG, BMP and TIFF are first re-encoded losslessly, then anything still too big becomes a JPEG at the highest quality that fits, scaled down only if needed. EXIF data (date taken, GPS) is lost. It uploads three files at a time straight to Cloudinary. The API signs each upload, but the file never passes through Render.
+1. The browser checks file sizes and lists any GIF that is too large.
+2. On save, photos over 10 MB are shrunk one at a time: PNG, BMP and TIFF are first re-encoded losslessly, then anything still too big becomes a JPEG at the highest quality that fits, scaled down only if needed. EXIF data (date taken, GPS) is lost. Videos over 100 MB are copied into a clean MP4 if that alone makes them fit; otherwise they are re-encoded at full length as H.264, at the bitrate that fits, with a smaller picture when the bitrate is low. This uses the device's own encoder through [Mediabunny](https://mediabunny.dev). It uploads three files at a time straight to Cloudinary. The API signs each upload, but the file never passes through Render.
 3. It then saves the memory with the upload details. The API builds the stored URL itself.
 4. If an upload fails, saving again sends only the files that didn't finish.
 
