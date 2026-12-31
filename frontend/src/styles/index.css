@@ -718,6 +718,42 @@ textarea { min-height: 80px; resize: vertical; }
   margin-top: 8px;
 }
 
+.map-pin-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  transform: rotate(45deg);
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+}
+.map-group button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-top: 1px solid var(--pink-light);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.map-group > strong { display: block; margin-bottom: 8px; }
+.map-group img, .map-group-blank {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.map-group-blank { display: flex; align-items: center; justify-content: center; background: var(--pink-light); font-size: 20px; }
+.map-group-text { min-width: 0; overflow-wrap: anywhere; }
+.map-group-text > * { display: block; }
+.map-group-text > span { font-size: 12px; color: #666; }
+
 /* ---- Memory detail ---- */
 .photo-carousel {
   display: flex;

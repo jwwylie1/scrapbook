@@ -91,6 +91,8 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 
 **Locations:** memories used to store a single `location`. `backend/scripts/migrate-locations.js` converts them (`npm run migrate:locations`); the site itself only understands `locations`. Restaurants still have one `location`.
 
+**Map pins:** memories at exactly the same lat/lng share one numbered pin (`MapView.jsx`). Searching for a city gives its center point; searching for a street address gives that exact spot.
+
 **Dates:** `date` and `dateVisited` are calendar days stored as midnight UTC. Always display them with `formatDay` in `frontend/src/dates.js`; local time would show the day before in the US.
 
 ## API
