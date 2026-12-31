@@ -98,9 +98,11 @@ export function fullSizeUrl(m) {
   return /^hei[cf]$/i.test(m.format || '') ? transform(m.url, 'q_95').replace(/\.\w+$/, '.jpg') : m.url;
 }
 
-export function coverUrl(list) {
-  const cover = list?.find(m => !isVideo(m)) || list?.[0];
-  return cover ? imageUrl(cover) : null;
+// Without an index (restaurants), or when the chosen video has no still, uses the first photo.
+export function coverUrl(list, index) {
+  if (!list?.length) return null;
+  const chosen = list[index] && imageUrl(list[index]);
+  return chosen || imageUrl(list.find(m => !isVideo(m)) || list[0]);
 }
 
 // Saves the exact stored file

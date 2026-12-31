@@ -5,7 +5,7 @@ import { formatDay } from '../dates';
 import { useAuth } from '../context/AuthContext';
 import LocationsInput from '../components/LocationsInput';
 import { fromRows, fullLabel, toRows } from '../locations';
-import { PickedPreview, MediaTile, MediaViewer } from '../components/Media';
+import { CoverButton, PickedPreview, MediaTile, MediaViewer } from '../components/Media';
 import { MAX_MEMORY_MEDIA, pickFiles, saveError, uploadAll } from '../media';
 
 function formatDate(d) {
@@ -28,6 +28,7 @@ export default function MemoryDetail() {
   const [editLocations, setEditLocations] = useState([]);
   const [places, setPlaces] = useState([]);
   const [newPhotos, setNewPhotos] = useState([]);
+  const [newCover, setNewCover] = useState(null); // photo picked as cover but not saved yet
   const [saving, setSaving] = useState(false);
   const [percent, setPercent] = useState(null);
   const [error, setError] = useState('');
@@ -52,6 +53,11 @@ export default function MemoryDetail() {
     }
   }
 
+  // Saved photos followed by newly added ones, in the order they'll be stored
+  const allPhotos = [...(memory?.photos || []), ...newPhotos];
+  const pickedIndex = allPhotos.indexOf(newCover);
+  const coverIndex = pickedIndex === -1 ? memory?.coverIndex : pickedIndex;
+
   async function saveEdit() {
     setSaving(true);
     setError('');
@@ -60,13 +66,14 @@ export default function MemoryDetail() {
       const uploaded = await uploadAll(newPhotos, setPercent);
       setPercent(null);
       const r = await updateMemory(id, {
-        title: editTitle, date: editDate, locations: fromRows(editLocations),
+        title: editTitle, date: editDate, locations: fromRows(editLocations), coverIndex,
         photos: uploaded
       });
       setMemory(r.data);
       setEditLocations(toRows(r.data.locations));
       newPhotos.forEach(p => URL.revokeObjectURL(p.preview));
       setNewPhotos([]);
+      setNewCover(null);
       setEditing(false);
     } catch (e) {
       setError(saveError(e));
@@ -81,6 +88,8 @@ export default function MemoryDetail() {
     try {
       const r = await deleteMemoryPhoto(id, publicId);
       setMemory(r.data);
+      // The reply has new objects, so find the picked photo again
+      setNewCover(c => (c?.publicId ? r.data.photos.find(p => p.publicId === c.publicId) || null : c));
     } catch (e) {
       setError(saveError(e));
     }
@@ -126,6 +135,7 @@ export default function MemoryDetail() {
           {memory.photos.map((p, i) => (
             <div key={i} style={{ position: 'relative', flexShrink: 0 }}>
               <MediaTile media={p} height={260} onOpen={() => setViewing(i)} />
+              {editing && <CoverButton selected={coverIndex === i} disabled={saving} onSelect={() => setNewCover(p)} />}
               {editing && !saving && (
                 <button className="photo-remove" style={{ width: 28, height: 28, top: 8, right: 8 }} onClick={() => removePhoto(p.publicId)}>×</button>
               )}
@@ -158,6 +168,7 @@ export default function MemoryDetail() {
               {newPhotos.map((p, i) => (
                 <div key={i} className="photo-thumb-wrap">
                   <PickedPreview item={p} className="photo-thumb" />
+                  <CoverButton selected={coverIndex === memory.photos.length + i} disabled={saving} onSelect={() => setNewCover(p)} />
                   {!saving && <button className="photo-remove" onClick={() => {
                     URL.revokeObjectURL(p.preview);
                     setNewPhotos(ps => ps.filter((_, j) => j !== i));

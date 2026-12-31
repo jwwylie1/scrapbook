@@ -42,8 +42,8 @@ export default function MapView({ memories, onMemoryClick }) {
               <span style={{ fontSize: 12, color: '#666' }}>
                 {formatDay(m.date, { month: 'short', year: 'numeric' })}
               </span>
-              {coverUrl(m.photos) && (
-                <img src={coverUrl(m.photos)} alt="" style={{ width: '100%', marginTop: 6, borderRadius: 6, maxHeight: 80, objectFit: 'cover' }} />
+              {coverUrl(m.photos, m.coverIndex) && (
+                <img src={coverUrl(m.photos, m.coverIndex)} alt="" style={{ width: '100%', marginTop: 6, borderRadius: 6, maxHeight: 80, objectFit: 'cover' }} />
               )}
             </div>
           </Popup>

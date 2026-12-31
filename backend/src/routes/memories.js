@@ -77,11 +77,17 @@ router.put('/:id', async (req, res) => {
   try {
     const memory = await Memory.findById(req.params.id);
     if (!memory) return res.status(404).json({ error: 'Not found' });
-    const { title, date, locations } = req.body;
+    const { title, date, locations, coverIndex } = req.body;
     if (title) memory.title = title;
     if (date) memory.date = date;
     if (locations !== undefined) memory.locations = parseLocations(locations);
     memory.photos.push(...parseMedia(req.body.photos, memory.photos.length, MAX_MEDIA));
+    if (coverIndex !== undefined) {
+      if (!Number.isInteger(coverIndex) || coverIndex < 0 || coverIndex >= Math.max(memory.photos.length, 1)) {
+        return res.status(400).json({ error: 'Invalid cover photo' });
+      }
+      memory.coverIndex = coverIndex;
+    }
     await memory.save();
     res.json(memory);
   } catch (e) {
@@ -94,9 +100,12 @@ router.delete('/:id/photos/:publicId', async (req, res) => {
     const memory = await Memory.findById(req.params.id);
     if (!memory) return res.status(404).json({ error: 'Not found' });
     const pid = decodeURIComponent(req.params.publicId);
-    const photo = memory.photos.find(p => p.publicId === pid);
-    if (!photo) return res.status(404).json({ error: 'Photo not found' });
-    await destroyMedia(photo);
+    const index = memory.photos.findIndex(p => p.publicId === pid);
+    if (index === -1) return res.status(404).json({ error: 'Photo not found' });
+    await destroyMedia(memory.photos[index]);
+    // Keep the same cover when an earlier photo goes; back to the first if the cover itself goes
+    if (index === memory.coverIndex) memory.coverIndex = 0;
+    else if (index < memory.coverIndex) memory.coverIndex -= 1;
     memory.photos = memory.photos.filter(p => p.publicId !== pid);
     await memory.save();
     res.json(memory);

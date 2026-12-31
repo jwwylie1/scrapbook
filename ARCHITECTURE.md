@@ -64,6 +64,7 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 | `title` | String | Required |
 | `date` | Date | Required |
 | `photos` | `[{ url, publicId, resourceType, format, width, height, bytes }]` | Photos or videos (`resourceType` is `image` or `video`). Older entries have only `url` and `publicId`. Limits are enforced in the routes |
+| `coverIndex` | Number | Default 0. Position of the cover in `photos`. Chosen in the edit form; the API adjusts it when photos are deleted |
 | `locations` | `[{ place, city, state, country, lat, lng }]` | A list with no maximum; every field is optional. Order matters: cards show the first, then `+N`. `place` is free text for a venue or spot; the rest come from Mapbox and can be edited |
 | `comments` | `[{ author, text, createdAt }]` | `author` (Jonathan or Panayiota) and `text` required |
 | `createdBy` | String | Required: `Jonathan` or `Panayiota` |
@@ -137,7 +138,7 @@ Cloudinary stores each file unchanged. Smaller versions are made by adding optio
 
 If a browser reports that it can't play a video, the viewer tries an H.264 copy. Cloudinary Free can't convert videos over 40 MB, so those get no still image or converted copy.
 
-The cover is the first photo, or a still from the first video if there are no photos. Items can't be reordered or captioned.
+A memory's cover is the photo or video at `coverIndex`. If that is a video too large for a still, the first photo is used. A restaurant's cover is always its first photo, or a video still if it has none. Items can't be reordered or captioned.
 
 ## Limits
 

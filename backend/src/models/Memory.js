@@ -20,6 +20,7 @@ const memorySchema = new mongoose.Schema({
   title: { type: String, required: true },
   date: { type: Date, required: true },
   photos: [mediaFields],
+  coverIndex: { type: Number, default: 0 }, // position in photos
   locations: [locationSchema],
   comments: [commentSchema],
   createdBy: { type: String, enum: ['Jonathan', 'Panayiota'], required: true },

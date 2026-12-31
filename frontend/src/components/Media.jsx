@@ -22,6 +22,14 @@ export function MediaTile({ media, height, onOpen }) {
   );
 }
 
+// Sits on a photo in the edit form to choose the memory's cover
+export function CoverButton({ selected, onSelect, disabled }) {
+  return (
+    <button type="button" className={`cover-btn${selected ? ' selected' : ''}`} aria-pressed={selected}
+      disabled={disabled} onClick={onSelect}>{selected ? '★ Cover' : 'Set as cover'}</button>
+  );
+}
+
 function VideoPlayer({ media }) {
   const [attempt, setAttempt] = useState(0);
   const src = attempt === 0 ? media.url : attempt === 1 ? compatibleVideoUrl(media) : null;

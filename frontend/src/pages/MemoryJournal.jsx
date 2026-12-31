@@ -134,8 +134,8 @@ export default function MemoryJournal() {
         {memories.map(m => (
           <div key={m._id} className="memory-card" onClick={() => navigate(`/memories/${m._id}`)}>
             <div className="memory-cover-wrap">
-              {coverUrl(m.photos)
-                ? <img loading="lazy" src={coverUrl(m.photos)} alt={m.title} className="memory-photo" />
+              {coverUrl(m.photos, m.coverIndex)
+                ? <img loading="lazy" src={coverUrl(m.photos, m.coverIndex)} alt={m.title} className="memory-photo" />
                 : <div className="memory-photo-placeholder">📸</div>}
               {m.photos?.length > 1 && (
                 <span className="memory-photo-count">📷 {m.photos.length}</span>
