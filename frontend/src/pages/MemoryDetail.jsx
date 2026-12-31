@@ -21,6 +21,7 @@ export default function MemoryDetail() {
   const [commentText, setCommentText] = useState('');
   const [loading, setLoading] = useState(true);
   const fileRef = useRef();
+  const quickAddRef = useRef();
 
   // Edit state
   const [editTitle, setEditTitle] = useState('');
@@ -83,13 +84,41 @@ export default function MemoryDetail() {
     }
   }
 
+  // For photo changes made outside Save Changes, so unsaved edits are kept
+  function showPhotoChange(updated) {
+    setMemory(updated);
+    // The reply has new objects, so find the picked cover again
+    setNewCover(c => (c?.publicId ? updated.photos.find(p => p.publicId === c.publicId) || null : c));
+  }
+
+  // The add tile: uploads and saves right away, without edit mode
+  async function quickAdd(files) {
+    const { items, problem } = pickFiles(files, MAX_MEMORY_MEDIA - memory.photos.length);
+    setError(problem);
+    if (!items.length) return;
+    setSaving(true);
+    setPercent(0);
+    try {
+      const uploaded = await uploadAll(items, setPercent);
+      setPercent(null);
+      showPhotoChange((await updateMemory(id, { photos: uploaded })).data);
+      items.forEach(p => URL.revokeObjectURL(p.preview));
+    } catch (e) {
+      // Hand over to the edit form, where Save Changes retries the unfinished ones
+      setNewPhotos(p => [...p, ...items]);
+      setEditing(true);
+      setError(saveError(e));
+    } finally {
+      setPercent(null);
+      setSaving(false);
+    }
+  }
+
   async function removePhoto(publicId) {
     if (!window.confirm('Permanently delete this photo or video?')) return;
     try {
       const r = await deleteMemoryPhoto(id, publicId);
-      setMemory(r.data);
-      // The reply has new objects, so find the picked photo again
-      setNewCover(c => (c?.publicId ? r.data.photos.find(p => p.publicId === c.publicId) || null : c));
+      showPhotoChange(r.data);
     } catch (e) {
       setError(saveError(e));
     }
@@ -111,6 +140,9 @@ export default function MemoryDetail() {
   if (loading) return <div className="spinner" />;
   if (!memory) return <div className="empty-state"><div className="empty-state-icon">🔍</div><div>Memory not found</div></div>;
 
+  const photoCount = memory.photos.length;
+  const showAddTile = !editing && photoCount < MAX_MEMORY_MEDIA;
+
   return (
     <div>
       <div className="page-header">
@@ -130,8 +162,8 @@ export default function MemoryDetail() {
 
       <div className={`memory-detail${memory.photos?.length > 0 ? ' has-photos' : ''}`}>
       {/* Photo carousel */}
-      {memory.photos?.length > 0 && (
-        <div className="photo-carousel">
+      {(photoCount > 0 || showAddTile) && (
+        <div className={`photo-carousel${photoCount === 1 ? ' one-photo' : ''}`}>
           {memory.photos.map((p, i) => (
             <div key={i} style={{ position: 'relative', flexShrink: 0 }}>
               <MediaTile media={p} height={260} onOpen={() => setViewing(i)} />
@@ -141,14 +173,25 @@ export default function MemoryDetail() {
               )}
             </div>
           ))}
+          {showAddTile && (
+            <button type="button" className={`add-tile${photoCount === 0 ? ' alone' : ''}`} disabled={saving}
+              onClick={() => quickAddRef.current.click()}>
+              {saving ? (percent === null ? 'Saving…' : `Uploading ${percent}%…`) : (
+                <><span className="add-tile-plus" aria-hidden="true">+</span>{photoCount ? 'Add more photos' : 'Add photos'}</>
+              )}
+            </button>
+          )}
         </div>
       )}
+      <input ref={quickAddRef} type="file" accept="image/*,video/*" multiple hidden
+        onChange={e => { quickAdd(e.target.files); e.target.value = ''; }} />
 
       {viewing !== null && memory.photos[viewing] && (
         <MediaViewer items={memory.photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
       )}
 
       <div className="memory-side">
+      {!editing && error && <div className="form-error" role="alert">{error}</div>}
       {/* Edit form */}
       {editing ? (
         <div style={{ marginTop: 16 }}>

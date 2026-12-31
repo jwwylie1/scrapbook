@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { compatibleVideoUrl, downloadOriginal, fullSizeUrl, imageUrl, isVideo } from '../media';
 
 // Preview of a file that hasn't been uploaded yet
@@ -37,10 +37,60 @@ function VideoPlayer({ media }) {
   return <video key={src} src={src} controls autoPlay playsInline onError={() => setAttempt(a => a + 1)} />;
 }
 
+const SWIPE_DISTANCE = 50;
+const VIDEO_CONTROLS_HEIGHT = 70;
+
+// Touch handlers that drag the photo with the finger and move to the next or previous one
+function useSwipe({ hasPrevious, hasNext, onPrevious, onNext }) {
+  const touch = useRef(null);
+
+  function end(e, cancelled) {
+    const t = touch.current;
+    touch.current = null;
+    if (!t) return;
+    t.media.style.transform = '';
+    if (cancelled || !t.sideways || Math.abs(t.dx) < SWIPE_DISTANCE) return;
+    if (t.dx < 0 && hasNext) onNext();
+    if (t.dx > 0 && hasPrevious) onPrevious();
+  }
+
+  return {
+    onTouchStart(e) {
+      // Leave pinching, and moving around a zoomed-in photo, to the browser
+      if (e.touches.length > 1 || window.visualViewport?.scale > 1.01) return end(e, true);
+      const { clientX: x, clientY: y } = e.touches[0];
+      const media = e.currentTarget.firstElementChild;
+      // Dragging along a video's controls is for seeking
+      if (media.tagName === 'VIDEO' && y > media.getBoundingClientRect().bottom - VIDEO_CONTROLS_HEIGHT) return;
+      touch.current = { x, y, media, dx: 0, sideways: null };
+    },
+    onTouchMove(e) {
+      const t = touch.current;
+      if (!t) return;
+      const dx = e.touches[0].clientX - t.x;
+      const dy = e.touches[0].clientY - t.y;
+      if (t.sideways === null && Math.hypot(dx, dy) > 8) t.sideways = Math.abs(dx) > Math.abs(dy);
+      if (!t.sideways) return;
+      t.dx = dx;
+      // Resist at the first and last photo
+      const canMove = dx < 0 ? hasNext : hasPrevious;
+      t.media.style.transform = `translateX(${canMove ? dx : dx / 4}px)`;
+    },
+    onTouchEnd: e => end(e, false),
+    onTouchCancel: e => end(e, true)
+  };
+}
+
 export function MediaViewer({ items, index, onIndex, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const m = items[index];
+  const swipe = useSwipe({
+    hasPrevious: index > 0,
+    hasNext: index < items.length - 1,
+    onPrevious: () => onIndex(index - 1),
+    onNext: () => onIndex(index + 1)
+  });
 
   useEffect(() => {
     setError('');
@@ -71,7 +121,7 @@ export function MediaViewer({ items, index, onIndex, onClose }) {
         <span>{index + 1} / {items.length}</span>
         <button type="button" onClick={onClose} aria-label="Close">✕</button>
       </div>
-      <div className="viewer-stage">
+      <div className="viewer-stage" {...swipe}>
         {isVideo(m)
           ? <VideoPlayer key={m.publicId} media={m} />
           : <img key={m.publicId} src={imageUrl(m, 'large')} alt="" />}

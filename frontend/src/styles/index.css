@@ -857,7 +857,7 @@ textarea { min-height: 80px; resize: vertical; }
 }
 .viewer-bar button[aria-label] { font-size: 24px; }
 .viewer-bar button:disabled { opacity: 0.35; }
-.viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.viewer-stage { flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y pinch-zoom; display: flex; align-items: center; justify-content: center; }
 .viewer-stage img, .viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .viewer-note { padding: 12px 24px; text-align: center; }
 
@@ -876,6 +876,28 @@ textarea { min-height: 80px; resize: vertical; }
   cursor: pointer;
 }
 .cover-btn.selected { background: var(--pink-dark); }
+
+/* Placeholder after the last photo that adds more */
+.add-tile {
+  flex: 0 0 160px;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: rgba(252, 231, 243, 0.4);
+  color: var(--pink-dark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.add-tile:disabled { cursor: progress; }
+.add-tile.alone { flex: 1; height: 120px; }
+.add-tile-plus { font-size: 32px; font-weight: 400; line-height: 1; }
 
 /* ---- Memory locations ---- */
 .location-row {
@@ -987,15 +1009,18 @@ textarea { min-height: 80px; resize: vertical; }
   .photo-carousel .media-tile img { min-width: 100%; }
 
   /* A single photo is shown large and whole */
-  .memory-detail .photo-carousel > :only-child { flex-grow: 0; margin: 0 auto; }
-  .memory-detail .photo-carousel:has(> :only-child)::after { content: none; }
-  .memory-detail .photo-carousel > :only-child .media-tile { height: auto !important; }
-  .memory-detail .photo-carousel > :only-child img {
+  .memory-detail .one-photo > :first-child { flex-grow: 0; margin: 0 auto; }
+  .memory-detail .photo-carousel.one-photo::after { content: none; }
+  .memory-detail .one-photo > :first-child .media-tile { height: auto !important; }
+  .memory-detail .one-photo > :first-child img {
     min-width: 0;
     max-width: 100%;
     height: auto;
     max-height: calc(100vh - 220px);
   }
+
+  .memory-detail .photo-carousel > .add-tile { flex-grow: 0; height: 220px; }
+  .memory-detail .one-photo > .add-tile, .memory-detail .photo-carousel > .add-tile.alone { flex: 1 0 100%; height: 100px; }
 
   /* Bottom drawers become centered dialogs */
   .overlay { align-items: center; padding: 24px; }
@@ -1019,6 +1044,7 @@ textarea { min-height: 80px; resize: vertical; }
     transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
   }
+  .add-tile:not(:disabled):hover { background: var(--pink-light); }
   .nav-item:hover { color: var(--pink-dark); }
   .chip:not(.active):hover { background: var(--pink-light); }
 }
