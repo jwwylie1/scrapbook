@@ -64,7 +64,7 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 | `title` | String | Required |
 | `date` | Date | Required |
 | `photos` | `[{ url, publicId, resourceType, format, width, height, bytes }]` | Photos or videos (`resourceType` is `image` or `video`). Older entries have only `url` and `publicId`. Limits are enforced in the routes |
-| `coverIndex` | Number | Default 0. Position of the cover in `photos`. Chosen in the edit form; the API adjusts it when photos are deleted |
+| `coverIndex` | Number | Default 0. Position of the cover in `photos`. Chosen in the edit form and saved at once, except for photos not uploaded yet, which wait for Save Changes. The API adjusts it when photos are deleted |
 | `locations` | `[{ place, city, state, country, lat, lng }]` | A list with no maximum; every field is optional. Order matters: cards show the first, then `+N`. `place` is free text for a venue or spot; the rest come from Mapbox and can be edited |
 | `comments` | `[{ author, text, createdAt }]` | `author` (Jonathan or Panayiota) and `text` required |
 | `createdBy` | String | Required: `Jonathan` or `Panayiota` |

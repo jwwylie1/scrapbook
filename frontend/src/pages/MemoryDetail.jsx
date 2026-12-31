@@ -29,7 +29,8 @@ export default function MemoryDetail() {
   const [editLocations, setEditLocations] = useState([]);
   const [places, setPlaces] = useState([]);
   const [newPhotos, setNewPhotos] = useState([]);
-  const [newCover, setNewCover] = useState(null); // photo picked as cover but not saved yet
+  const [newCover, setNewCover] = useState(null); // cover picked from newPhotos, which can only be saved with them
+  const [savingCover, setSavingCover] = useState(false);
   const [saving, setSaving] = useState(false);
   const [percent, setPercent] = useState(null);
   const [error, setError] = useState('');
@@ -54,10 +55,24 @@ export default function MemoryDetail() {
     }
   }
 
-  // Saved photos followed by newly added ones, in the order they'll be stored
-  const allPhotos = [...(memory?.photos || []), ...newPhotos];
-  const pickedIndex = allPhotos.indexOf(newCover);
-  const coverIndex = pickedIndex === -1 ? memory?.coverIndex : pickedIndex;
+  // New photos are stored after the saved ones
+  const newCoverIndex = newPhotos.indexOf(newCover);
+  const coverIndex = newCoverIndex === -1 ? memory?.coverIndex : memory.photos.length + newCoverIndex;
+
+  // Saves right away, leaving other unsaved edits alone
+  async function chooseCover(index) {
+    setNewCover(null);
+    if (index === memory.coverIndex) return;
+    setError('');
+    setSavingCover(true);
+    try {
+      setMemory((await updateMemory(id, { coverIndex: index })).data);
+    } catch (e) {
+      setError(saveError(e));
+    } finally {
+      setSavingCover(false);
+    }
+  }
 
   async function saveEdit() {
     setSaving(true);
@@ -67,7 +82,8 @@ export default function MemoryDetail() {
       const uploaded = await uploadAll(newPhotos, setPercent);
       setPercent(null);
       const r = await updateMemory(id, {
-        title: editTitle, date: editDate, locations: fromRows(editLocations), coverIndex,
+        title: editTitle, date: editDate, locations: fromRows(editLocations),
+        coverIndex: newCoverIndex === -1 ? undefined : coverIndex,
         photos: uploaded
       });
       setMemory(r.data);
@@ -84,13 +100,6 @@ export default function MemoryDetail() {
     }
   }
 
-  // For photo changes made outside Save Changes, so unsaved edits are kept
-  function showPhotoChange(updated) {
-    setMemory(updated);
-    // The reply has new objects, so find the picked cover again
-    setNewCover(c => (c?.publicId ? updated.photos.find(p => p.publicId === c.publicId) || null : c));
-  }
-
   // The add tile: uploads and saves right away, without edit mode
   async function quickAdd(files) {
     const { items, problem } = pickFiles(files, MAX_MEMORY_MEDIA - memory.photos.length);
@@ -101,7 +110,7 @@ export default function MemoryDetail() {
     try {
       const uploaded = await uploadAll(items, setPercent);
       setPercent(null);
-      showPhotoChange((await updateMemory(id, { photos: uploaded })).data);
+      setMemory((await updateMemory(id, { photos: uploaded })).data);
       items.forEach(p => URL.revokeObjectURL(p.preview));
     } catch (e) {
       // Hand over to the edit form, where Save Changes retries the unfinished ones
@@ -118,7 +127,7 @@ export default function MemoryDetail() {
     if (!window.confirm('Permanently delete this photo or video?')) return;
     try {
       const r = await deleteMemoryPhoto(id, publicId);
-      showPhotoChange(r.data);
+      setMemory(r.data);
     } catch (e) {
       setError(saveError(e));
     }
@@ -167,8 +176,8 @@ export default function MemoryDetail() {
           {memory.photos.map((p, i) => (
             <div key={i} style={{ position: 'relative', flexShrink: 0 }}>
               <MediaTile media={p} height={260} onOpen={() => setViewing(i)} />
-              {editing && <CoverButton selected={coverIndex === i} disabled={saving} onSelect={() => setNewCover(p)} />}
-              {editing && !saving && (
+              {editing && <CoverButton selected={coverIndex === i} disabled={saving || savingCover} onSelect={() => chooseCover(i)} />}
+              {editing && !saving && !savingCover && (
                 <button className="photo-remove" style={{ width: 28, height: 28, top: 8, right: 8 }} onClick={() => removePhoto(p.publicId)}>×</button>
               )}
             </div>
