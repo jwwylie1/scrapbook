@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const { login, requireAuth } = require('./middleware/auth');
 
 const app = express();
 
@@ -15,8 +16,9 @@ app.use(cors({
 }));
 app.use(express.json());
 
-app.use('/api/memories', require('./routes/memories'));
-app.use('/api/restaurants', require('./routes/restaurants'));
+app.post('/api/login', login);
+app.use('/api/memories', requireAuth, require('./routes/memories'));
+app.use('/api/restaurants', requireAuth, require('./routes/restaurants'));
 
 app.get('/api/health', (_, res) => res.json({ ok: true }));
 

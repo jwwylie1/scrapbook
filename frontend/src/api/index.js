@@ -4,6 +4,22 @@ const BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 const api = axios.create({ baseURL: BASE });
 
+api.interceptors.request.use(config => {
+  const token = localStorage.getItem('jonayota_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Token missing or out of date: return to the login page
+api.interceptors.response.use(undefined, err => {
+  if (err.response?.status === 401 && err.config?.url !== '/login') {
+    window.dispatchEvent(new Event('jonayota:signed-out'));
+  }
+  return Promise.reject(err);
+});
+
+export const signIn = (password) => api.post('/login', { password });
+
 export const getMemories = (filters = {}) => api.get('/memories', { params: filters });
 export const getMemoryStats = () => api.get('/memories/stats');
 export const createMemory = (formData) => api.post('/memories', formData);
