@@ -6,11 +6,18 @@ const join = parts => parts.filter(Boolean).join(', ');
 
 export const fullLabel = l => join([l.place, l.city, l.state, l.country]);
 
+// "City, State" in the US, "City, Country" elsewhere
+function shortLabel({ place, city, state, country }) {
+  return country === 'United States' && state
+    ? join([place, city, state])
+    : join([place, city || state, country]);
+}
+
 // Card label: the first location, then how many more there are
 export function cardLabel(locations) {
   if (!locations.length) return '';
   const [first] = locations;
-  return join([first.place, first.city || first.state, first.country, locations.length > 1 && `+${locations.length - 1}`]);
+  return join([shortLabel(first), locations.length > 1 && `+${locations.length - 1}`]);
 }
 
 // Form rows. `key` keeps React rows stable and `label` is the search box text; neither is saved.
