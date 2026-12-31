@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getUploadSignature } from './api';
+import { isGif, shrinkPhoto } from './shrink';
 
 export const MAX_MEMORY_MEDIA = 200;     // keep in sync with backend/src/routes/memories.js
 export const MAX_RESTAURANT_MEDIA = 10;  // keep in sync with backend/src/routes/restaurants.js
@@ -14,13 +15,14 @@ const PARALLEL_UPLOADS = 3;
 const isVideoFile = f => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(f.name);
 export const isVideo = m => m.resourceType === 'video';
 
-// Splits picked files into items ready to preview and a message about any left out
+// Splits picked files into items ready to preview and a message about any left out.
+// Photos over the limit are shrunk when uploaded, except GIFs, which would lose their animation.
 export function pickFiles(fileList, room) {
   const problems = [];
   const ok = Array.from(fileList).filter(f => {
     const video = isVideoFile(f);
-    if (f.size <= (video ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) return true;
-    problems.push(`${f.name} is ${(f.size / MB).toFixed(1)} MB (limit ${video ? '100 MB per video' : '10 MB per photo'}).`);
+    if (video ? f.size <= MAX_VIDEO_BYTES : f.size <= MAX_IMAGE_BYTES || !isGif(f)) return true;
+    problems.push(`${f.name} is ${(f.size / MB).toFixed(1)} MB (limit ${video ? '100 MB per video' : '10 MB per GIF'}).`);
     return false;
   });
   if (ok.length > room) problems.push(`Only ${room} more can be added, so ${ok.length - room} were left out.`);
@@ -31,6 +33,13 @@ export function pickFiles(fileList, room) {
 }
 
 async function uploadOne(item, onBytes) {
+  if (!item.video && item.file.size > MAX_IMAGE_BYTES) {
+    try {
+      item.file = await shrinkPhoto(item.file, MAX_IMAGE_BYTES);
+    } catch {
+      throw Object.assign(new Error(), { cantShrink: true });
+    }
+  }
   const { data } = await getUploadSignature();
   const fd = new FormData();
   Object.entries(data.fields).forEach(([k, v]) => fd.append(k, v));
@@ -45,10 +54,10 @@ async function uploadOne(item, onBytes) {
 
 // Finished uploads are remembered on each item, so saving again after a failure only sends the rest
 export async function uploadAll(items, onPercent) {
-  const total = items.reduce((n, i) => n + i.file.size, 0) || 1;
   const sent = items.map(i => (i.uploaded ? i.file.size : 0));
   const report = (idx, bytes) => {
     sent[idx] = Math.min(bytes, items[idx].file.size);
+    const total = items.reduce((n, i) => n + i.file.size, 0) || 1; // changes when a photo is shrunk
     onPercent(Math.floor((sent.reduce((a, b) => a + b, 0) / total) * 100));
   };
   let next = 0;
@@ -71,6 +80,7 @@ export async function uploadAll(items, onPercent) {
 }
 
 export function saveError(e) {
+  if (e.cantShrink) return `${e.fileName} is over 10 MB and this browser couldn't shrink it. Remove it, or add a JPEG copy instead.`;
   const reason = e.response?.data?.error?.message || e.response?.data?.error || 'Connection problem.';
   return e.fileName
     ? `Couldn't upload ${e.fileName}: ${reason} Save again to retry; finished uploads are kept.`
