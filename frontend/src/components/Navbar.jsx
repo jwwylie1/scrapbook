@@ -30,6 +30,7 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   return (
     <nav className="navbar">
+      <span className="nav-brand">Jonayota 💕</span>
       <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`} end>
         <HomeIcon /><span>Home</span>
       </NavLink>
@@ -40,7 +41,7 @@ export default function Navbar() {
         <ForkIcon /><span>Eats</span>
       </NavLink>
       <button className="nav-item" onClick={logout} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-        <UserIcon /><span>{user?.split('')[0]}…</span>
+        <UserIcon /><span className="nav-user-short">{user?.split('')[0]}…</span><span className="nav-user-full">{user}</span>
       </button>
     </nav>
   );

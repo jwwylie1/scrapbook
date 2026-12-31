@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getMemories, updateMemory, deleteMemory, deleteMemoryPhoto, addComment } from '../api';
 import { useAuth } from '../context/AuthContext';
 import LocationSearch from '../components/LocationSearch';
+import PlaceInput from '../components/PlaceInput';
 import { PickedPreview, MediaTile, MediaViewer } from '../components/Media';
 import { MAX_MEMORY_MEDIA, pickFiles, saveError, uploadAll } from '../media';
 
@@ -24,6 +25,8 @@ export default function MemoryDetail() {
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState('');
   const [editLocation, setEditLocation] = useState(null);
+  const [editPlace, setEditPlace] = useState('');
+  const [places, setPlaces] = useState([]);
   const [editCity, setEditCity] = useState('');
   const [editState, setEditState] = useState('');
   const [editCountry, setEditCountry] = useState('');
@@ -40,10 +43,12 @@ export default function MemoryDetail() {
     try {
       const r = await getMemories();
       const m = r.data.find(x => x._id === id);
+      setPlaces([...new Set(r.data.map(x => x.location?.place).filter(Boolean))].sort());
       if (m) {
         setMemory(m);
         setEditTitle(m.title);
         setEditDate(m.date?.slice(0, 10) || '');
+        setEditPlace(m.location?.place || '');
         setEditCity(m.location?.city || '');
         setEditState(m.location?.state || '');
         setEditCountry(m.location?.country || '');
@@ -80,7 +85,7 @@ export default function MemoryDetail() {
       const uploaded = await uploadAll(newPhotos, setPercent);
       setPercent(null);
       const r = await updateMemory(id, {
-        title: editTitle, date: editDate, city: editCity, state: editState, country: editCountry,
+        title: editTitle, date: editDate, place: editPlace, city: editCity, state: editState, country: editCountry,
         lat: editLocation?.lat, lng: editLocation?.lng,
         photos: uploaded
       });
@@ -139,6 +144,7 @@ export default function MemoryDetail() {
         </button>
       </div>
 
+      <div className={`memory-detail${memory.photos?.length > 0 ? ' has-photos' : ''}`}>
       {/* Photo carousel */}
       {memory.photos?.length > 0 && (
         <div className="photo-carousel">
@@ -157,6 +163,7 @@ export default function MemoryDetail() {
         <MediaViewer items={memory.photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
       )}
 
+      <div className="memory-side">
       {/* Edit form */}
       {editing ? (
         <div style={{ marginTop: 16 }}>
@@ -188,6 +195,8 @@ export default function MemoryDetail() {
               <input type="text" value={editCountry} onChange={e => setEditCountry(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
             </div>
           </div>
+
+          <PlaceInput value={editPlace} onChange={setEditPlace} suggestions={places} />
 
           {newPhotos.length > 0 && (
             <div className="photo-grid" style={{ marginBottom: 12 }}>
@@ -226,8 +235,8 @@ export default function MemoryDetail() {
           <h2 style={{ fontSize: 22, fontWeight: 800 }}>{memory.title}</h2>
           <div className="memory-meta" style={{ marginTop: 6, fontSize: 14, gap: 10 }}>
             <span>📅 {formatDate(memory.date)}</span>
-            {memory.location?.city && (
-              <span>📍 {[memory.location.city, memory.location.state, memory.location.country].filter(Boolean).join(', ')}</span>
+            {(memory.location?.place || memory.location?.city) && (
+              <span>📍 {[memory.location.place, memory.location.city, memory.location.state, memory.location.country].filter(Boolean).join(', ')}</span>
             )}
             <span style={{ marginLeft: 'auto' }}>by {memory.createdBy}</span>
           </div>
@@ -254,6 +263,8 @@ export default function MemoryDetail() {
             onKeyDown={e => e.key === 'Enter' && submitComment()} />
           <button onClick={submitComment}>Send</button>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );

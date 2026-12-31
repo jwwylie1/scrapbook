@@ -4,6 +4,7 @@ import { getMemories, getMemoryStats, createMemory } from '../api';
 import { useAuth } from '../context/AuthContext';
 import MapView from '../components/MapView';
 import LocationSearch from '../components/LocationSearch';
+import PlaceInput from '../components/PlaceInput';
 import Drawer from '../components/Drawer';
 import { PickedPreview } from '../components/Media';
 import { MAX_MEMORY_MEDIA, coverUrl, pickFiles, saveError, uploadAll } from '../media';
@@ -31,7 +32,7 @@ export default function MemoryJournal() {
   const initFilter = location.state?.filterType || null;
 
   const [memories, setMemories] = useState([]);
-  const [stats, setStats] = useState({ countryList: [], stateList: [], cityList: [] });
+  const [stats, setStats] = useState({ countryList: [], stateList: [], cityList: [], placeList: [] });
   const [loading, setLoading] = useState(true);
   const [showMap, setShowMap] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
@@ -41,6 +42,7 @@ export default function MemoryJournal() {
   const filterList = activeFilterType === 'country' ? stats.countryList
     : activeFilterType === 'state' ? ['Outside US', ...stats.stateList.filter(s => s !== 'Outside US')]
     : activeFilterType === 'city' ? stats.cityList
+    : activeFilterType === 'place' ? stats.placeList || []
     : [];
 
   useEffect(() => {
@@ -96,14 +98,14 @@ export default function MemoryJournal() {
 
       {/* Filter type tabs */}
       <div className="filter-row" style={{ marginBottom: 6 }}>
-        {[['country', '🌍 Countries'], ['state', '🗺️ States'], ['city', '🏙️ Cities']].map(([type, label]) => (
+        {[['country', '🌍 Countries'], ['state', '🗺️ States'], ['city', '🏙️ Cities'], ['place', '📍 Places']].map(([type, label]) => (
           <button key={type} className={`chip${activeFilterType === type ? ' active' : ''}`}
             onClick={() => { setActiveFilterType(t => t === type ? null : type); setActiveFilter(null); }}>
             {label}
           </button>
         ))}
         {(activeFilterType || activeFilter) && (
-          <button className="chip" onClick={() => { setActiveFilterType(null); setActiveFilter(null); loadAll(); }}>
+          <button className="chip" onClick={() => applyFilter(null, null)}>
             Clear ✕
           </button>
         )}
@@ -127,7 +129,8 @@ export default function MemoryJournal() {
           <div className="empty-state-text">No memories yet — add your first one!</div>
         </div>
       ) : (
-        memories.map(m => (
+        <div className="memory-list">
+        {memories.map(m => (
           <div key={m._id} className="memory-card" onClick={() => navigate(`/memories/${m._id}`)}>
             <div className="memory-cover-wrap">
               {coverUrl(m.photos)
@@ -141,25 +144,27 @@ export default function MemoryJournal() {
               <div className="memory-title">{m.title}</div>
               <div className="memory-meta">
                 <span>{formatDate(m.date)}</span>
-                {m.location?.city && <span>📍 {[m.location.city, m.location.country].filter(Boolean).join(', ')}</span>}
+                {(m.location?.place || m.location?.city) && <span>📍 {[m.location.place, m.location.city, m.location.country].filter(Boolean).join(', ')}</span>}
                 {m.comments?.length > 0 && <span>💬 {m.comments.length}</span>}
               </div>
             </div>
           </div>
-        ))
+        ))}
+        </div>
       )}
 
       {showCreate && (
-        <CreateMemoryDrawer user={user} onClose={() => setShowCreate(false)} onSaved={() => { setShowCreate(false); loadAll(); }} />
+        <CreateMemoryDrawer user={user} places={stats.placeList} onClose={() => setShowCreate(false)} onSaved={() => { setShowCreate(false); loadAll(); }} />
       )}
     </div>
   );
 }
 
-function CreateMemoryDrawer({ user, onClose, onSaved }) {
+function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [location, setLocation] = useState(null);
+  const [place, setPlace] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [country, setCountry] = useState('');
@@ -199,7 +204,7 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
       const uploaded = await uploadAll(photos, setPercent);
       setPercent(null);
       await createMemory({
-        title, date, city, state, country,
+        title, date, place, city, state, country,
         lat: location?.lat, lng: location?.lng,
         createdBy: user, photos: uploaded
       });
@@ -246,6 +251,8 @@ function CreateMemoryDrawer({ user, onClose, onSaved }) {
             </div>
           </div>
         )}
+
+        <PlaceInput value={place} onChange={setPlace} suggestions={places} />
 
         <label>Photos & videos ({photos.length}/{MAX_MEMORY_MEDIA})</label>
         <div className="photo-grid" style={{ marginBottom: 16 }}>

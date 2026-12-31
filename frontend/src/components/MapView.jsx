@@ -35,6 +35,7 @@ export default function MapView({ memories, onMemoryClick }) {
           <Popup>
             <div style={{ cursor: 'pointer' }} onClick={() => onMemoryClick(m._id)}>
               <strong>{m.title}</strong><br />
+              {m.location.place && <>{m.location.place}<br /></>}
               <span style={{ fontSize: 12, color: '#666' }}>
                 {new Date(m.date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
               </span>

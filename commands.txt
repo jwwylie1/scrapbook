@@ -1,0 +1,50 @@
+RUN JONAYOTA LOCALLY
+Run each block from the main scrapbook folder. Use two terminals.
+
+
+FIRST TIME ONLY
+---------------
+# Backend: install, then create the settings file
+cd backend
+npm install
+cp -n .env.example .env
+
+# Open backend/.env and fill in every value (copy them from Render > jonayota-backend > Environment).
+# Keep PORT=5000. SITE_PASSWORD is the password you'll type on the login page.
+# Never commit backend/.env.
+
+# Frontend: install (from the main scrapbook folder)
+cd frontend
+npm install
+
+# Place search needs frontend/.env.local to contain:
+# REACT_APP_MAPBOX_TOKEN=your_mapbox_token
+
+
+EVERY TIME
+----------
+# Terminal 1: backend, http://localhost:5000
+cd backend
+npm run dev
+
+# Terminal 2: frontend, http://localhost:3000/scrapbook
+cd frontend
+npm start
+
+# Stop either one with Ctrl+C
+
+
+CHECKS
+------
+# Is the backend running? Should print {"ok":true}
+curl http://localhost:5000/api/health
+
+# Does the frontend build for production?
+cd frontend
+npm run build
+
+
+WARNING
+-------
+If backend/.env uses the same MONGODB_URI and Cloudinary keys as Render, you are working
+with your real memories. Anything you add, edit or delete locally changes the live site.

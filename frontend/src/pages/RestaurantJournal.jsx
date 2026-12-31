@@ -109,7 +109,8 @@ export default function RestaurantJournal() {
           <div className="empty-state-text">No restaurants yet — add your first!</div>
         </div>
       ) : (
-        sorted.map((r, i) => {
+        <div className="restaurant-list">
+        {sorted.map((r, i) => {
           const score = overallScore(r);
           const cardBg = r.visitedBy === 'Jonathan' ? '#dbeeff' : r.visitedBy === 'Panayiota' ? '#fde8f0' : undefined;
           return (
@@ -141,7 +142,8 @@ export default function RestaurantJournal() {
               </div>
             </div>
           );
-        })
+        })}
+        </div>
       )}
 
       {showAdd && (

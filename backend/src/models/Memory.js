@@ -12,6 +12,7 @@ const memorySchema = new mongoose.Schema({
   date: { type: Date, required: true },
   photos: [mediaFields],
   location: {
+    place: String, // free text, e.g. a venue
     city: String,
     state: String,
     country: String,

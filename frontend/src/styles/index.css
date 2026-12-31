@@ -860,3 +860,135 @@ textarea { min-height: 80px; resize: vertical; }
 .viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .viewer-stage img, .viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .viewer-note { padding: 12px 24px; text-align: center; }
+
+/* ---- Desktop only ----
+   Phones must never match this. The height check excludes large phones held sideways. */
+.nav-brand, .nav-user-full { display: none; }
+
+@media (min-width: 900px) and (min-height: 500px) {
+  /* Navigation moves to the top */
+  .app-shell { max-width: 1160px; }
+  .page-content {
+    min-width: 0;
+    padding: calc(var(--navbar-h) + 16px) 32px 48px;
+    overflow-y: visible;
+  }
+  .navbar {
+    top: 0;
+    bottom: auto;
+    left: 0;
+    transform: none;
+    max-width: none;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0 max(32px, calc((100% - 1160px) / 2 + 32px));
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .nav-brand {
+    display: block;
+    margin-right: auto;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--pink-dark);
+  }
+  .nav-item {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px 22px;
+    border-radius: 20px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .nav-user-short { display: none; }
+  .nav-user-full { display: inline; }
+  .nav-item svg { width: 20px; height: 20px; }
+  .nav-item.active { background: var(--pink-light); }
+  .page-header { top: var(--navbar-h); }
+  .page-title { font-size: 26px; }
+  .filter-row { flex-wrap: wrap; }
+
+  /* Home */
+  .home-header { padding-top: 40px; }
+  .home-names { font-size: 32px; }
+  .home-date { font-size: 15px; }
+  .widgets-grid { grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 28px; }
+  .widget { padding: 32px 20px; }
+  .widget-number { font-size: 44px; }
+  .widget-label { font-size: 14px; }
+
+  /* Lists become grids */
+  .memory-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+  .restaurant-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .memory-card, .restaurant-card { margin-bottom: 0; cursor: pointer; }
+
+  /* One memory: photos on the left, details and comments on the right */
+  .memory-detail.has-photos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 32px;
+    align-items: start;
+  }
+  .memory-detail:not(.has-photos) { max-width: 640px; margin: 0 auto; }
+
+  /* Photos wrap into rows, since sideways swiping doesn't suit a mouse */
+  .photo-carousel { flex-wrap: wrap; overflow-x: visible; margin: 0; padding: 0; }
+  .photo-carousel > *, .photo-carousel .media-tile { max-width: 100%; }
+
+  /* Saved photos stretch slightly to fill each row; clicking shows the uncropped photo */
+  .memory-detail .photo-carousel > *, .photo-carousel > .media-tile { flex-grow: 1; }
+  .memory-detail .photo-carousel::after { content: ''; flex-grow: 1000; }
+  .memory-detail .media-tile { width: 100%; height: 220px !important; }
+  .photo-carousel .media-tile img { min-width: 100%; }
+
+  /* A single photo is shown large and whole */
+  .memory-detail .photo-carousel > :only-child { flex-grow: 0; margin: 0 auto; }
+  .memory-detail .photo-carousel:has(> :only-child)::after { content: none; }
+  .memory-detail .photo-carousel > :only-child .media-tile { height: auto !important; }
+  .memory-detail .photo-carousel > :only-child img {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    max-height: calc(100vh - 220px);
+  }
+
+  /* Bottom drawers become centered dialogs */
+  .overlay { align-items: center; padding: 24px; }
+  .drawer {
+    max-width: 560px;
+    max-height: 100%;
+    padding: 28px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    animation: dialogIn 0.18s ease;
+  }
+  .drawer-handle { display: none; }
+
+  .map-container { height: calc(100vh - var(--navbar-h) - 128px); }
+  .viewer-bar:last-child { justify-content: center; gap: 24px; }
+}
+
+@media (min-width: 900px) and (min-height: 500px) and (hover: hover) {
+  .widget, .memory-card, .restaurant-card { transition: transform 0.15s, box-shadow 0.15s; }
+  .widget:hover, .memory-card:hover, .restaurant-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+  .nav-item:hover { color: var(--pink-dark); }
+  .chip:not(.active):hover { background: var(--pink-light); }
+}
+
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

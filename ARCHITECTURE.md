@@ -37,6 +37,10 @@ Browser ── static files ──> GitHub Pages   https://www.jwylie.dev/scrapb
 
 There are no automated tests, and the backend has no lockfile, so each Render build can pick up newer dependency versions.
 
+### Phone and desktop layouts
+
+Phones are the base design. Desktop changes are all in the "Desktop only" block at the end of `index.css`, which applies at 900px wide and 500px tall or more. The height check keeps large phones held sideways on the phone layout. Put desktop tweaks in that block so phones aren't affected.
+
 ### Pages
 
 Routing uses `HashRouter` (URLs look like `/scrapbook/#/memories`), so GitHub Pages needs no rewrite rules.
@@ -60,7 +64,7 @@ Schemas are in `backend/src/models/`. MongoDB adds `_id` to each document and to
 | `title` | String | Required |
 | `date` | Date | Required |
 | `photos` | `[{ url, publicId, resourceType, format, width, height, bytes }]` | Photos or videos (`resourceType` is `image` or `video`). Older entries have only `url` and `publicId`. Limits are enforced in the routes |
-| `location` | `{ city, state, country, lat, lng }` | All optional |
+| `location` | `{ place, city, state, country, lat, lng }` | All optional. `place` is free text for a venue or spot; the rest come from Mapbox and can be edited |
 | `comments` | `[{ author, text, createdAt }]` | `author` (Jonathan or Panayiota) and `text` required |
 | `createdBy` | String | Required: `Jonathan` or `Panayiota` |
 | `createdAt`, `updatedAt` | Date | Automatic |
@@ -93,7 +97,7 @@ All paths are under `/api`. Everything under `/memories` and `/restaurants` requ
 | `GET /health` | Returns `{ ok: true }`. Public |
 | `POST /login` | JSON `{ password }`; returns `{ token }`. Public. 20 wrong attempts per 15 minutes across all visitors |
 | `POST /uploads/sign` | Requires login. Returns the URL and signed fields for one upload, valid for an hour |
-| `GET /memories` | Optional exact-match `country`, `state`, `city`. Sorted by newest `date` |
+| `GET /memories` | Optional exact-match `country`, `state`, `city`, `place`. Sorted by newest `date` |
 | `GET /memories/stats` | Counts and lists of distinct places |
 | `POST /memories` | Create |
 | `PUT /memories/:id` | Update; new photos are **appended** |
@@ -142,7 +146,7 @@ The cover is the first photo, or a still from the first video if there are no ph
 | File size | 10 MB photo, 100 MB video | `frontend/src/media.js`; Cloudinary also enforces its own |
 | Users | 2 fixed names | Enums in both models, plus the frontend |
 | Allowed browser origins | localhost:3000, jwylie.dev (with and without www), jwwylie1.github.io | `server.js` |
-| Place search | Starts at 2 characters, 350 ms debounce, 6 results | `LocationSearch.jsx` |
+| Map search | Cities and addresses only (Mapbox removed venues from this API). Starts at 2 characters, 350 ms debounce, 6 results | `LocationSearch.jsx` |
 
 Library and database defaults also apply: JSON bodies are capped at 1 MB (`server.js`), and a MongoDB document at 16 MB.
 
@@ -192,8 +196,7 @@ Found by reading the code; only the date issue was reproduced (by running the sa
 5. **Dates show one day early in US time zones.** Dates are saved as midnight UTC and displayed in local time: a memory dated March 22 shows as March 21.
 6. **Editing a restaurant's location keeps the old coordinates.** The form sends `lat`/`lng`, but `PUT /restaurants/:id` ignores them.
 7. **Some values can't be cleared.** A restaurant's rating or visit date, and a memory's coordinates, survive being cleared in the edit form.
-8. **"Clear" on memory filters reloads with the old filter.** `loadAll()` runs before the state change takes effect.
-9. **Some failures are silent.** Upload and save errors are shown, but failures to load, comment or delete a whole entry aren't.
+8. **Some failures are silent.** Upload and save errors are shown, but failures to load, comment or delete a whole entry aren't.
 
 ## Changing common limits
 
