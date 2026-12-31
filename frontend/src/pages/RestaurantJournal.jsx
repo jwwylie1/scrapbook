@@ -4,6 +4,7 @@ import LocationSearch from '../components/LocationSearch';
 import Drawer from '../components/Drawer';
 import { PickedPreview, MediaTile, MediaViewer } from '../components/Media';
 import { MAX_RESTAURANT_MEDIA, coverUrl, pickFiles, saveError, uploadAll } from '../media';
+import { formatDay } from '../dates';
 import { useAuth } from '../context/AuthContext';
 
 const CUISINES = ['American', 'Italian', 'Mexican', 'Japanese', 'Chinese', 'Thai', 'Indian', 'Mediterranean', 'Greek', 'French', 'Korean', 'Vietnamese', 'Middle Eastern', 'Spanish', 'Cuban', 'Dessert', 'Other'];
@@ -34,7 +35,7 @@ function scoreColor(s) {
 
 function formatDate(d) {
   if (!d) return '';
-  return new Date(d).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  return formatDay(d, { month: 'short', year: 'numeric' });
 }
 
 export default function RestaurantJournal() {

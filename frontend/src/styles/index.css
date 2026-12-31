@@ -861,6 +861,25 @@ textarea { min-height: 80px; resize: vertical; }
 .viewer-stage img, .viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .viewer-note { padding: 12px 24px; text-align: center; }
 
+/* ---- Memory locations ---- */
+.location-row {
+  border: 1.5px solid var(--pink-light);
+  border-radius: var(--radius-sm);
+  padding: 12px 12px 0;
+  margin-bottom: 12px;
+}
+.location-row-head { display: flex; justify-content: space-between; align-items: baseline; }
+.location-row-head button {
+  background: none;
+  border: none;
+  padding: 0 0 6px 12px;
+  color: var(--pink-dark);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.location-add { padding: 10px; font-size: 14px; margin: 0 0 16px; }
+
 /* ---- Desktop only ----
    Phones must never match this. The height check excludes large phones held sideways. */
 .nav-brand, .nav-user-full { display: none; }

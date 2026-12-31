@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getMemories, getMemoryStats, createMemory } from '../api';
+import { formatDay, today } from '../dates';
 import { useAuth } from '../context/AuthContext';
 import MapView from '../components/MapView';
-import LocationSearch from '../components/LocationSearch';
-import PlaceInput from '../components/PlaceInput';
+import LocationsInput from '../components/LocationsInput';
+import { cardLabel, fromRows, newRow } from '../locations';
 import Drawer from '../components/Drawer';
 import { PickedPreview } from '../components/Media';
 import { MAX_MEMORY_MEDIA, coverUrl, pickFiles, saveError, uploadAll } from '../media';
@@ -22,7 +23,7 @@ const MapIcon = () => (
 );
 
 function formatDate(d) {
-  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatDay(d, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export default function MemoryJournal() {
@@ -144,7 +145,7 @@ export default function MemoryJournal() {
               <div className="memory-title">{m.title}</div>
               <div className="memory-meta">
                 <span>{formatDate(m.date)}</span>
-                {(m.location?.place || m.location?.city) && <span>📍 {[m.location.place, m.location.city, m.location.country].filter(Boolean).join(', ')}</span>}
+                {m.locations.length > 0 && <span>📍 {cardLabel(m.locations)}</span>}
                 {m.comments?.length > 0 && <span>💬 {m.comments.length}</span>}
               </div>
             </div>
@@ -162,28 +163,13 @@ export default function MemoryJournal() {
 
 function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [location, setLocation] = useState(null);
-  const [place, setPlace] = useState('');
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [country, setCountry] = useState('');
+  const [date, setDate] = useState(today());
+  const [rows, setRows] = useState(() => [newRow()]);
   const [photos, setPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
   const [percent, setPercent] = useState(null);
   const [error, setError] = useState('');
   const fileRef = useRef();
-
-  function handleLocationSelect(loc) {
-    setLocation(loc);
-    if (loc) {
-      setCity(loc.city);
-      setState(loc.state);
-      setCountry(loc.country);
-    } else {
-      setCity(''); setState(''); setCountry('');
-    }
-  }
 
   function addFiles(files) {
     const { items, problem } = pickFiles(files, MAX_MEMORY_MEDIA - photos.length);
@@ -204,8 +190,7 @@ function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
       const uploaded = await uploadAll(photos, setPercent);
       setPercent(null);
       await createMemory({
-        title, date, place, city, state, country,
-        lat: location?.lat, lng: location?.lng,
+        title, date, locations: fromRows(rows),
         createdBy: user, photos: uploaded
       });
       onSaved();
@@ -229,30 +214,7 @@ function CreateMemoryDrawer({ user, places, onClose, onSaved }) {
           <input type="date" value={date} onChange={e => setDate(e.target.value)} />
         </div>
 
-        <div className="form-group">
-          <label>Location</label>
-          <LocationSearch value={location} onChange={handleLocationSelect} />
-        </div>
-
-        {/* Editable overrides shown after a place is selected */}
-        {location && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: -8, marginBottom: 16 }}>
-            <div>
-              <label style={{ fontSize: 11 }}>City</label>
-              <input type="text" value={city} onChange={e => setCity(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11 }}>State</label>
-              <input type="text" value={state} onChange={e => setState(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11 }}>Country</label>
-              <input type="text" value={country} onChange={e => setCountry(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
-            </div>
-          </div>
-        )}
-
-        <PlaceInput value={place} onChange={setPlace} suggestions={places} />
+        <LocationsInput rows={rows} onChange={setRows} places={places} disabled={saving} />
 
         <label>Photos & videos ({photos.length}/{MAX_MEMORY_MEDIA})</label>
         <div className="photo-grid" style={{ marginBottom: 16 }}>

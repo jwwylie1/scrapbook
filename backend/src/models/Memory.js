@@ -7,18 +7,20 @@ const commentSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+const locationSchema = new mongoose.Schema({
+  place: String, // free text, e.g. a venue
+  city: String,
+  state: String,
+  country: String,
+  lat: Number,
+  lng: Number
+}, { _id: false });
+
 const memorySchema = new mongoose.Schema({
   title: { type: String, required: true },
   date: { type: Date, required: true },
   photos: [mediaFields],
-  location: {
-    place: String, // free text, e.g. a venue
-    city: String,
-    state: String,
-    country: String,
-    lat: Number,
-    lng: Number
-  },
+  locations: [locationSchema],
   comments: [commentSchema],
   createdBy: { type: String, enum: ['Jonathan', 'Panayiota'], required: true },
   createdAt: { type: Date, default: Date.now },

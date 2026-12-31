@@ -4,13 +4,26 @@ const { parseMedia, destroyMedia, destroyAll } = require('../media');
 
 const MAX_MEDIA = 200; // keep in sync with frontend/src/media.js
 
+// Cleans the list sent by the browser and drops rows left blank. There is no limit on how many.
+function parseLocations(input) {
+  if (!Array.isArray(input)) throw Object.assign(new Error('locations must be a list'), { status: 400 });
+  const text = v => (typeof v === 'string' && v.trim()) || undefined;
+  return input.map(l => {
+    const pinned = Number.isFinite(l?.lat) && Number.isFinite(l?.lng);
+    return {
+      place: text(l?.place), city: text(l?.city), state: text(l?.state), country: text(l?.country),
+      lat: pinned ? l.lat : undefined, lng: pinned ? l.lng : undefined
+    };
+  }).filter(l => Object.values(l).some(v => v !== undefined));
+}
+
 router.get('/', async (req, res) => {
   try {
     const filter = {};
-    if (req.query.country) filter['location.country'] = req.query.country;
-    if (req.query.state) filter['location.state'] = req.query.state;
-    if (req.query.city) filter['location.city'] = req.query.city;
-    if (req.query.place) filter['location.place'] = req.query.place;
+    if (req.query.country) filter['locations.country'] = req.query.country;
+    if (req.query.state) filter['locations.state'] = req.query.state;
+    if (req.query.city) filter['locations.city'] = req.query.city;
+    if (req.query.place) filter['locations.place'] = req.query.place;
     const memories = await Memory.find(filter).sort({ date: -1 });
     res.json(memories);
   } catch (e) {
@@ -20,16 +33,16 @@ router.get('/', async (req, res) => {
 
 router.get('/stats', async (req, res) => {
   try {
-    const memories = await Memory.find({}, 'location');
+    const memories = await Memory.find({}, 'locations');
     const countries = new Set();
     const states = new Set();
     const cities = new Set();
     const places = new Set();
-    memories.forEach(m => {
-      if (m.location?.country) countries.add(m.location.country);
-      if (m.location?.state) states.add(m.location.state);
-      if (m.location?.city) cities.add(m.location.city);
-      if (m.location?.place) places.add(m.location.place);
+    memories.flatMap(m => m.locations).forEach(l => {
+      if (l.country) countries.add(l.country);
+      if (l.state) states.add(l.state);
+      if (l.city) cities.add(l.city);
+      if (l.place) places.add(l.place);
     });
     res.json({
       countries: countries.size,
@@ -47,12 +60,12 @@ router.get('/stats', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
-    const { title, date, place, city, state, country, lat, lng, createdBy } = req.body;
+    const { title, date, locations = [], createdBy } = req.body;
     const photos = parseMedia(req.body.photos, 0, MAX_MEDIA);
     const memory = await Memory.create({
       title, date, createdBy,
       photos,
-      location: { place: place?.trim(), city, state, country, lat: +lat || undefined, lng: +lng || undefined }
+      locations: parseLocations(locations)
     });
     res.status(201).json(memory);
   } catch (e) {
@@ -64,15 +77,10 @@ router.put('/:id', async (req, res) => {
   try {
     const memory = await Memory.findById(req.params.id);
     if (!memory) return res.status(404).json({ error: 'Not found' });
-    const { title, date, place, city, state, country, lat, lng } = req.body;
+    const { title, date, locations } = req.body;
     if (title) memory.title = title;
     if (date) memory.date = date;
-    if (place !== undefined) memory.location.place = place.trim();
-    if (city !== undefined) memory.location.city = city;
-    if (state !== undefined) memory.location.state = state;
-    if (country !== undefined) memory.location.country = country;
-    if (lat) memory.location.lat = +lat;
-    if (lng) memory.location.lng = +lng;
+    if (locations !== undefined) memory.locations = parseLocations(locations);
     memory.photos.push(...parseMedia(req.body.photos, memory.photos.length, MAX_MEDIA));
     await memory.save();
     res.json(memory);

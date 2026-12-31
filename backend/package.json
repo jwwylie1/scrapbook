@@ -4,7 +4,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "migrate:locations": "node scripts/migrate-locations.js"
   },
   "dependencies": {
     "cloudinary": "^2.5.1",

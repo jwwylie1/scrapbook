@@ -1,14 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getMemories, updateMemory, deleteMemory, deleteMemoryPhoto, addComment } from '../api';
+import { formatDay } from '../dates';
 import { useAuth } from '../context/AuthContext';
-import LocationSearch from '../components/LocationSearch';
-import PlaceInput from '../components/PlaceInput';
+import LocationsInput from '../components/LocationsInput';
+import { fromRows, fullLabel, toRows } from '../locations';
 import { PickedPreview, MediaTile, MediaViewer } from '../components/Media';
 import { MAX_MEMORY_MEDIA, pickFiles, saveError, uploadAll } from '../media';
 
 function formatDate(d) {
-  return new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return formatDay(d, { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 export default function MemoryDetail() {
@@ -24,12 +25,8 @@ export default function MemoryDetail() {
   // Edit state
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState('');
-  const [editLocation, setEditLocation] = useState(null);
-  const [editPlace, setEditPlace] = useState('');
+  const [editLocations, setEditLocations] = useState([]);
   const [places, setPlaces] = useState([]);
-  const [editCity, setEditCity] = useState('');
-  const [editState, setEditState] = useState('');
-  const [editCountry, setEditCountry] = useState('');
   const [newPhotos, setNewPhotos] = useState([]);
   const [saving, setSaving] = useState(false);
   const [percent, setPercent] = useState(null);
@@ -43,37 +40,15 @@ export default function MemoryDetail() {
     try {
       const r = await getMemories();
       const m = r.data.find(x => x._id === id);
-      setPlaces([...new Set(r.data.map(x => x.location?.place).filter(Boolean))].sort());
+      setPlaces([...new Set(r.data.flatMap(x => x.locations.map(l => l.place)).filter(Boolean))].sort());
       if (m) {
         setMemory(m);
         setEditTitle(m.title);
         setEditDate(m.date?.slice(0, 10) || '');
-        setEditPlace(m.location?.place || '');
-        setEditCity(m.location?.city || '');
-        setEditState(m.location?.state || '');
-        setEditCountry(m.location?.country || '');
-        if (m.location?.lat) {
-          setEditLocation({
-            label: [m.location.city, m.location.country].filter(Boolean).join(', '),
-            city: m.location.city,
-            state: m.location.state,
-            country: m.location.country,
-            lat: m.location.lat,
-            lng: m.location.lng
-          });
-        }
+        setEditLocations(toRows(m.locations));
       }
     } finally {
       setLoading(false);
-    }
-  }
-
-  function handleLocationSelect(loc) {
-    setEditLocation(loc);
-    if (loc) {
-      setEditCity(loc.city);
-      setEditState(loc.state);
-      setEditCountry(loc.country);
     }
   }
 
@@ -85,11 +60,11 @@ export default function MemoryDetail() {
       const uploaded = await uploadAll(newPhotos, setPercent);
       setPercent(null);
       const r = await updateMemory(id, {
-        title: editTitle, date: editDate, place: editPlace, city: editCity, state: editState, country: editCountry,
-        lat: editLocation?.lat, lng: editLocation?.lng,
+        title: editTitle, date: editDate, locations: fromRows(editLocations),
         photos: uploaded
       });
       setMemory(r.data);
+      setEditLocations(toRows(r.data.locations));
       newPhotos.forEach(p => URL.revokeObjectURL(p.preview));
       setNewPhotos([]);
       setEditing(false);
@@ -176,27 +151,7 @@ export default function MemoryDetail() {
             <input type="date" value={editDate} onChange={e => setEditDate(e.target.value)} />
           </div>
 
-          <div className="form-group">
-            <label>Location</label>
-            <LocationSearch value={editLocation} onChange={handleLocationSelect} />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: -8, marginBottom: 16 }}>
-            <div>
-              <label style={{ fontSize: 11 }}>City</label>
-              <input type="text" value={editCity} onChange={e => setEditCity(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11 }}>State</label>
-              <input type="text" value={editState} onChange={e => setEditState(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11 }}>Country</label>
-              <input type="text" value={editCountry} onChange={e => setEditCountry(e.target.value)} style={{ fontSize: 13, padding: '8px 10px' }} />
-            </div>
-          </div>
-
-          <PlaceInput value={editPlace} onChange={setEditPlace} suggestions={places} />
+          <LocationsInput rows={editLocations} onChange={setEditLocations} places={places} disabled={saving} />
 
           {newPhotos.length > 0 && (
             <div className="photo-grid" style={{ marginBottom: 12 }}>
@@ -235,9 +190,7 @@ export default function MemoryDetail() {
           <h2 style={{ fontSize: 22, fontWeight: 800 }}>{memory.title}</h2>
           <div className="memory-meta" style={{ marginTop: 6, fontSize: 14, gap: 10 }}>
             <span>📅 {formatDate(memory.date)}</span>
-            {(memory.location?.place || memory.location?.city) && (
-              <span>📍 {[memory.location.place, memory.location.city, memory.location.state, memory.location.country].filter(Boolean).join(', ')}</span>
-            )}
+            {memory.locations.map((l, i) => <span key={i}>📍 {fullLabel(l)}</span>)}
             <span style={{ marginLeft: 'auto' }}>by {memory.createdBy}</span>
           </div>
         </div>

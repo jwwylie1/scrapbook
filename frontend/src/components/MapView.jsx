@@ -1,5 +1,7 @@
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
+import { formatDay } from '../dates';
+import { hasPin } from '../locations';
 import { coverUrl } from '../media';
 
 // Fix default marker icon
@@ -19,25 +21,26 @@ const pinIcon = new L.DivIcon({
 });
 
 export default function MapView({ memories, onMemoryClick }) {
-  const withCoords = memories.filter(m => m.location?.lat && m.location?.lng);
-  const center = withCoords.length > 0
-    ? [withCoords[0].location.lat, withCoords[0].location.lng]
+  // One pin per location, so a memory can appear several times
+  const pins = memories.flatMap(m => m.locations.filter(hasPin).map((l, i) => ({ m, l, key: `${m._id}-${i}` })));
+  const center = pins.length > 0
+    ? [pins[0].l.lat, pins[0].l.lng]
     : [20, 0];
 
   return (
-    <MapContainer center={center} zoom={withCoords.length > 0 ? 5 : 2} className="map-container" scrollWheelZoom>
+    <MapContainer center={center} zoom={pins.length > 0 ? 5 : 2} className="map-container" scrollWheelZoom>
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://openstreetmap.org">OpenStreetMap</a>'
       />
-      {withCoords.map(m => (
-        <Marker key={m._id} position={[m.location.lat, m.location.lng]} icon={pinIcon}>
+      {pins.map(({ m, l, key }) => (
+        <Marker key={key} position={[l.lat, l.lng]} icon={pinIcon}>
           <Popup>
             <div style={{ cursor: 'pointer' }} onClick={() => onMemoryClick(m._id)}>
               <strong>{m.title}</strong><br />
-              {m.location.place && <>{m.location.place}<br /></>}
+              {(l.place || l.city) && <>{[l.place, l.city].filter(Boolean).join(', ')}<br /></>}
               <span style={{ fontSize: 12, color: '#666' }}>
-                {new Date(m.date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                {formatDay(m.date, { month: 'short', year: 'numeric' })}
               </span>
               {coverUrl(m.photos) && (
                 <img src={coverUrl(m.photos)} alt="" style={{ width: '100%', marginTop: 6, borderRadius: 6, maxHeight: 80, objectFit: 'cover' }} />
